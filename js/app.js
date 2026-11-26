@@ -1,6 +1,7 @@
 (function(){
 'use strict';
-let currentUser=null,currentProfile=null,currentChat=null,chats=[],editor=null,aiClient=null,metricsManager=null,isSending=false,workspaceDoc=null;
+let currentUser=null,currentProfile=null,currentChat=null,chats=[],aiClient=null,metricsManager=null,isSending=false,workspaceDoc=null;
+let board, assets, scopeMode='off', queued=[], navigation=0, opening=false, creatingChat, creatingBoard;
 let openDropdown=null; // Track currently open chat dropdown
 const $=id=>document.getElementById(id);
 const sidebar=$('sidebar'),sidebarToggle=$('sidebar-toggle'),searchToggle=$('search-toggle');
@@ -11,14 +12,14 @@ const welcomePresets=$('welcome-presets'),composerInput=$('composer-input'),send
 // Helper: set disabled state on both send buttons (standalone + action-row)
 function setSendDisabled(d){if(sendBtn)sendBtn.disabled=d;if(sendBtnAction)sendBtnAction.disabled=d;}
 const welcomeComposerInput=$('welcome-composer-input'),welcomeSendBtn=$('welcome-send-btn');
+const attachmentLists=[$('welcome-attachments'),$('chat-attachments')];
 const chatPanel=$('chat-panel');
 const workspaceBtn=$('workspace-btn'),workspacePanel=$('workspace-panel'),closeWorkspace=$('close-workspace');
 const workspaceTitle=$('workspace-title'),profileAvatar=$('profile-avatar'),profileName=$('profile-name');
-const profilePlan=$('profile-plan'),upgradeBtn=$('upgrade-btn'),formatHeading=$('format-heading');
+const profilePlan=$('profile-plan'),upgradeBtn=$('upgrade-btn');
 const toastContainer=$('toast-container'),mobileMenuBtn=$('mobile-menu-btn');
 const reopenWorkspaceBtn=$('reopen-workspace-btn'),sidebarLogoFull=$('sidebar-logo-full'),sidebarLogoSmall=$('sidebar-logo-small');
 const documentsLink=$('documents-link'),documentsView=$('documents-view'),documentsList=$('documents-list'),documentsCloseBtn=$('documents-close-btn');
-const documentSingleView=$('document-single-view'),documentSingleTitle=$('document-single-title'),documentSingleContent=$('document-single-content'),documentBackBtn=$('document-back-btn'),documentOpenChatBtn=$('document-open-chat-btn');
 const settingsBtn=null,settingsPanel=$('settings-panel'),settingsOverlay=$('settings-overlay');
 const settingsClose=$('settings-close'),accentColorInput=$('accent-color-input'),accentResetBtn=$('accent-reset-btn');
 
@@ -73,23 +74,28 @@ function enhanceCodeBlocks(container){
 }
 
 async function init(){
-  if(!sb){window.location.href='auth.html';return;}
+  if(!sb){window.location.href='/auth.html';return;}
   const{data:{session}}=await sb.auth.getSession();
-  if(!session){window.location.href='auth.html';return;}
+  if(!session){window.location.href='/auth.html';return;}
   currentUser=session.user;
   await loadProfile();
+  await loadChats();
   aiClient=new AIClient(sb);
   metricsManager=new MetricsManager(sb);
-  editor=new MarkdownEditor(null,null,{autoSave:c=>saveWorkspaceDocument(c)});
+  assets=new SocraAssets(sb,currentUser.id);
+  board=new SocraWhiteboard($('whiteboard-root'),{
+    sb,assets,onChange:syncBoardContext,onFiles:()=>pickFiles(true),onAsk:askAboutSelection,
+    onReply:jumpToReply,renderMarkdown:(node,value)=>{node.innerHTML=markdownHtml(value);enhanceCodeBlocks(node);},
+    report:showToast
+  });
+  setupAttachments();
   setupEvents();
   setupSettingsEvents();
   setupDocumentsEvents();
   setupPlanSelector();
-  sb.auth.onAuthStateChange(e=>{if(e==='SIGNED_OUT')window.location.href='auth.html';});
-  await loadChats();
+  sb.auth.onAuthStateChange(e=>{if(e==='SIGNED_OUT')window.location.href='/auth.html';});
   setWelcomeMessage();
   setWelcomeMode(true);
-  setupFormatBar();
   // Ensure textareas have correct initial height (prevents the empty-state scrollbar glitch)
   autoResizeComposer();
   checkMobile();
@@ -100,47 +106,26 @@ async function init(){
       closeChatDropdown();
     }
   });
-  // Handle browser back/forward for chat URLs
-  window.addEventListener('popstate',()=>{
-    const chatId=getChatIdFromUrl();
-    if(chatId)openChat(chatId,true);
-    else{currentChat=null;workspaceDoc=null;chatMessages.innerHTML='';chatMessages.appendChild(welcomeScreen);welcomeScreen.style.display='flex';setWelcomeMessage();setWelcomeMode(true);closeWorkspacePanel();exitDocOnlyMode();if(reopenWorkspaceBtn)reopenWorkspaceBtn.classList.add('hidden');document.querySelectorAll('.chat-item').forEach(i=>i.classList.remove('active'));newChatBtn.classList.add('active');document.title='Socra';}
-  });
-  // Auto-open chat if URL has a chat ID (either from direct /chat/UUID or 404 redirect)
-  let urlChatId=getChatIdFromUrl();
-  // Check for redirect from 404.html (GitHub Pages SPA routing)
-  const redirectPath=sessionStorage.getItem('socra_redirect');
-  if(redirectPath){
+  window.addEventListener('popstate',restoreRoute);
+  const redirect=sessionStorage.getItem('socra_redirect');
+  if(redirect){
     sessionStorage.removeItem('socra_redirect');
-    // Check for chat UUID redirect
-    const redirectMatch=redirectPath.match(/\/chat\/([0-9a-f]{8}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{12})$/i);
-    if(redirectMatch){
-      urlChatId=redirectMatch[1];
-      // Restore the clean URL
-      history.replaceState({chatId:urlChatId},'',redirectPath);
-    }else{
-      // Check for documents redirect
-      const docRedirectMatch=redirectPath.match(/\/documents\/([0-9a-f]{8}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{12})$/i);
-      if(docRedirectMatch||redirectPath.match(/\/documents\/?$/i)){
-        history.replaceState({},'',redirectPath);
-      }
-    }
+    if(redirect.startsWith('/')&&!redirect.startsWith('//'))history.replaceState({},'',redirect);
   }
-  if(urlChatId){
-    // Ensure chat is in our list (might need refresh), then open
-    const exists=chats.find(c=>c.id===urlChatId);
-    if(exists)await openChat(urlChatId,true);
-    else{await loadChats();const c2=chats.find(c=>c.id===urlChatId);if(c2)await openChat(urlChatId,true);}
+  await restoreRoute();
+}
+
+const boardPath='/whiteboards';
+async function restoreRoute(){
+  const match=location.pathname.match(/\/(?:documents|whiteboards)(?:\/([0-9a-f-]{36}))?\/?$/i);
+  if(match){
+    if(match[1])await openSingleWhiteboard(match[1],true);
+    else await openDocumentsView(true);
+    return;
   }
-  // Check if URL is /documents or /documents/UUID — open documents view
-  const path=window.location.pathname;
-  const docMatch=path.match(/\/documents\/([0-9a-f]{8}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{12})$/i);
-  if(path.match(/\/documents\/?$/i)){
-    await openDocumentsView();
-  }else if(docMatch){
-    await openDocumentsView();
-    await openSingleDocument(docMatch[1]);
-  }
+  const chatId=getChatIdFromUrl();
+  if(chatId&&chats.some(chat=>chat.id===chatId))await openChat(chatId,true);
+  else createNewChat(true);
 }
 
 // Extract chat UUID from URL: /chat/UUID or ?chat=UUID
@@ -150,17 +135,6 @@ function getChatIdFromUrl(){
   if(pathMatch)return pathMatch[1];
   const params=new URLSearchParams(window.location.search);
   return params.get('chat')||null;
-}
-
-// Update URL to reflect current chat (or clear it)
-function updateUrl(chatId){
-  if(chatId){
-    const base=window.location.pathname.replace(/\/chat\/.*$/,'').replace(/\/app\.html.*$/,'');
-    const newPath='/chat/'+chatId;
-    history.pushState({chatId},'',newPath);
-  }else{
-    history.pushState({},'',window.location.pathname.replace(/\/chat\/.*$/,'')+'/app.html');
-  }
 }
 
 async function loadProfile(){
@@ -305,7 +279,7 @@ function confirmDeleteChat(chatId){
   // Create confirmation overlay
   const overlay=document.createElement('div');
   overlay.className='confirm-overlay';
-  overlay.innerHTML=`<div class="confirm-dialog"><h3>Delete Chat</h3><p>This will permanently delete "<strong>${escapeHtml(chat.title)}</strong>" along with all its messages and workspace document. This action cannot be undone.</p><div class="confirm-dialog-btns"><button class="btn btn-cancel">Cancel</button><button class="btn btn-danger">Delete</button></div></div>`;
+  overlay.innerHTML=`<div class="confirm-dialog"><h3>Delete Chat</h3><p>This will permanently delete "<strong>${escapeHtml(chat.title)}</strong>" along with all its messages and whiteboard and attachments. This action cannot be undone.</p><div class="confirm-dialog-btns"><button class="btn btn-cancel">Cancel</button><button class="btn btn-danger">Delete</button></div></div>`;
   document.body.appendChild(overlay);
 
   overlay.querySelector('.btn-cancel').addEventListener('click',()=>overlay.remove());
@@ -318,114 +292,242 @@ function confirmDeleteChat(chatId){
 }
 
 async function deleteChat(chatId){
+  if(isSending&&currentChat?.id===chatId){showToast('Wait for the current reply before deleting this chat.',true);return;}
+  if(board.busy&&workspaceDoc?.chat_id===chatId){showToast('Wait for the whiteboard to finish saving.',true);return;}
   try{
-    // Delete cognitive metrics for this chat
-    await sb.from('cognitive_metrics').delete().eq('chat_id',chatId);
-    // Delete workspace document
-    await sb.from('workspace_documents').delete().eq('chat_id',chatId);
-    // Delete messages
-    await sb.from('messages').delete().eq('chat_id',chatId);
-    // Delete chat
-    await sb.from('chats').delete().eq('id',chatId);
-    // Update local state
-    chats=chats.filter(c=>c.id!==chatId);
-    if(currentChat?.id===chatId){
-      currentChat=null;workspaceDoc=null;
-      chatMessages.innerHTML='';
-      chatMessages.appendChild(welcomeScreen);
-      welcomeScreen.style.display='flex';
-      setWelcomeMessage();setWelcomeMode(true);
-      closeWorkspacePanel();
-    }
-    renderChatHistory('');
+    const files=await assets.list(chatId);
+    const {error}=await sb.from('chats').delete().eq('id',chatId).select('id').single();
+    if(error)throw error;
+    chats=chats.filter(chat=>chat.id!==chatId);
+    if(currentChat?.id===chatId)createNewChat();
+    renderChatHistory();
+    try{await assets.removeFiles(files);}
+    catch{showToast('Chat deleted. Some attachment files could not be removed from storage.',true);return;}
     showToast('Chat deleted.');
-  }catch(err){
-    showToast('Failed to delete chat.',true);
-  }
+  }catch{showToast('Could not delete the chat. Try again.',true);}
 }
 
-async function createNewChat(){
-  // If on documents view, close it and go to app.html
-  if(!documentsView.classList.contains('hidden')||!documentSingleView.classList.contains('hidden')){
-    closeDocumentsViews();
-    history.pushState({},'','/app.html');
-  }
-  // Exit doc-only mode if active
-  exitDocOnlyMode();
-  // Hide the "Reopen Document" button
-  if(reopenWorkspaceBtn)reopenWorkspaceBtn.classList.add('hidden');
-  if(documentsLink)documentsLink.classList.remove('active');
-  currentChat=null;workspaceDoc=null;
-  chatMessages.innerHTML='';chatMessages.appendChild(welcomeScreen);welcomeScreen.style.display='flex';
-  closeWorkspacePanel();
-  document.querySelectorAll('.chat-item').forEach(i=>i.classList.remove('active'));
-  newChatBtn.classList.add('active');setWelcomeMessage();setWelcomeMode(true);
-  document.title='Socra';
-  // Only update URL if currently on a /chat/UUID or /documents path
-  if(window.location.pathname.match(/\/chat\//)||window.location.pathname.includes('/documents')){
-    history.pushState({},'','/app.html');
-  }
-}
-
-async function openChat(chatId,skipPush){
-  // If on documents view, close it first
-  if(!documentsView.classList.contains('hidden')||!documentSingleView.classList.contains('hidden')){
-    closeDocumentsViews();
-  }
-  // Exit doc-only mode if active
-  exitDocOnlyMode();
-  if(documentsLink)documentsLink.classList.remove('active');
-  const chat=chats.find(c=>c.id===chatId);if(!chat)return;
-  currentChat=chat;newChatBtn.classList.remove('active');
-  document.querySelectorAll('.chat-item').forEach(i=>i.classList.toggle('active',i.dataset.chatId===chatId));
-  document.title=chat.title||'Socra';
-  if(!skipPush)history.pushState({chatId},'',window.location.pathname.replace(/\/chat\/.*$/,'').replace(/\/app\.html.*$/,'')+'/chat/'+chatId);
-  const{data:messages}=await sb.from('messages').select('*').eq('chat_id',chatId).order('created_at',{ascending:true});
-  chatMessages.innerHTML='';
-  if(messages?.length){messages.forEach(msg=>renderMessage(msg.role,msg.content));chatMessages.scrollTop=chatMessages.scrollHeight;setWelcomeMode(false);}
-  else{chatMessages.appendChild(welcomeScreen);welcomeScreen.style.display='flex';setWelcomeMessage();setWelcomeMode(true);}
-  await loadWorkspaceDocument(chatId);
-}
-
-async function sendMessage(content){
-  if(!content.trim()||isSending)return;
-  isSending=true;setSendDisabled(true);composerInput.value='';
-  if(welcomeComposerInput)welcomeComposerInput.value='';
-  if(welcomeSendBtn)welcomeSendBtn.disabled=true;
+function resetComposer(){
+  for(const entry of queued)if(entry.url)URL.revokeObjectURL(entry.url);
+  queued=[];
+  scopeMode='off';
+  composerInput.value=welcomeComposerInput.value='';
+  renderQueued();
+  syncBoardContext();
   autoResizeComposer();
-  if(!currentChat){
-    const{data:newChat,error}=await sb.from('chats').insert({user_id:currentUser.id,title:'New Conversation'}).select().single();
-    if(error){showToast('Failed to create chat.',true);isSending=false;setSendDisabled(false);return;}
-    currentChat=newChat;chats.unshift(currentChat);renderChatHistory();
-    history.pushState({chatId:currentChat.id},'',window.location.pathname.replace(/\/chat\/.*$/,'').replace(/\/app\.html.*$/,'')+'/chat/'+currentChat.id);
-  }
-  if(welcomeScreen.parentNode===chatMessages)chatMessages.removeChild(welcomeScreen);
-  setWelcomeMode(false); // Switch to full-width bottom composer now that the conversation has started
-  renderMessage('user',content);
-  await sb.from('messages').insert({chat_id:currentChat.id,role:'user',content});
-  await sb.from('chats').update({updated_at:new Date().toISOString()}).eq('id',currentChat.id);
-  showLoadingIndicator();
-  try{
-    const{data:history}=await sb.from('messages').select('role,content').eq('chat_id',currentChat.id).order('created_at',{ascending:true}).limit(20);
-    const msgHistory=(history||[]).map(m=>({role:m.role,content:m.content}));
-    const response=await aiClient.sendMessage(msgHistory);
-    hideLoadingIndicator();
-    renderMessage('assistant',response.content);
-    await sb.from('messages').insert({chat_id:currentChat.id,role:'assistant',content:response.content,metrics:response.metrics});
-    if(response.metrics)await metricsManager.saveMetrics(response.metrics,currentChat.id);
-    // Update title from AI response
-    const newTitle=response.title||null;
-    if(newTitle&&currentChat.title==='New Conversation'){
-      await sb.from('chats').update({title:newTitle}).eq('id',currentChat.id);
-      currentChat.title=newTitle;renderChatHistory();document.title=newTitle;
-    }
-  }catch(err){hideLoadingIndicator();renderMessage('assistant','I encountered an issue. Please try again.');showToast('Failed to get AI response.',true);}
-  isSending=false;setSendDisabled(false);chatMessages.scrollTop=chatMessages.scrollHeight;
 }
-window.sendMessage=sendMessage;
 
-function renderMessage(role,content){
+function resetWorkspace(){
+  workspaceDoc=null;
+  board.reset(null);
+  resetComposer();
+  closeWorkspacePanel();
+}
+
+function createNewChat(skipPush=false){
+  ++navigation;
+  opening=false;
+  closeDocumentsViews();
+  exitDocOnlyMode();
+  currentChat=null;
+  resetWorkspace();
+  documentsLink.classList.remove('active');
+  chatMessages.replaceChildren(welcomeScreen);
+  document.querySelectorAll('.chat-item').forEach(item=>item.classList.remove('active'));
+  newChatBtn.classList.add('active');
+  setWelcomeMessage();
+  setWelcomeMode(true);
+  document.title='Socra';
+  if(skipPush!==true&&location.pathname!=='/app.html')history.pushState({},'','/app.html');
+}
+
+async function ensureChat(){
+  if(currentChat)return currentChat;
+  const route=navigation;
+  if(creatingChat?.route===route)return await creatingChat.promise;
+  const promise=(async()=>{
+    const {data,error}=await sb.from('chats').insert({user_id:currentUser.id,title:'New Conversation'}).select().single();
+    if(error)throw new Error('Could not create the chat. Try again.');
+    chats.unshift(data);
+    if(route===navigation){
+      currentChat=data;
+      newChatBtn.classList.remove('active');
+      history.pushState({},'','/chat/'+data.id);
+    }
+    renderChatHistory();
+    return data;
+  })();
+  creatingChat={route,promise};
+  try{return await promise;}finally{if(creatingChat?.promise===promise)creatingChat=null;}
+}
+
+async function openChat(chatId,skipPush=false,{showBoard=true,boardOnly=false}={}){
+  const chat=chats.find(item=>item.id===chatId);
+  if(!chat)return;
+  const route=++navigation;
+  opening=true;
+  closeDocumentsViews();
+  exitDocOnlyMode();
+  documentsLink.classList.remove('active');
+  currentChat=chat;
+  resetWorkspace();
+  chatMessages.replaceChildren();
+  setWelcomeMode(false);
+  newChatBtn.classList.remove('active');
+  document.querySelectorAll('.chat-item').forEach(item=>item.classList.toggle('active',item.dataset.chatId===chatId));
+  document.title=chat.title||'Socra';
+  if(!skipPush)history.pushState({},'','/chat/'+chatId);
+  try{
+    const [messages,workspace,files]=await Promise.all([
+      readChatMessages(chatId),
+      sb.from('workspace_documents').select('id,chat_id,title,updated_at').eq('chat_id',chatId).maybeSingle(),
+      assets.list(chatId)
+    ]);
+    if(route!==navigation)return;
+    if(workspace.error)throw workspace.error;
+    const byId=new Map(files.map(file=>[file.id,file]));
+    for(const message of messages){
+      renderMessage(message.role,message.content,{...message,files:(message.asset_ids||[]).map(id=>byId.get(id)).filter(Boolean)});
+    }
+    if(workspace.data)await mountWhiteboard(workspace.data,files,showBoard);
+    else if(!messages.length){chatMessages.append(welcomeScreen);setWelcomeMode(true);}
+    if(route===navigation&&boardOnly)setBoardOnly();
+  }catch{
+    if(route===navigation)showToast('Could not load this chat. Open it again to retry.',true);
+  }finally{
+    if(route===navigation){opening=false;syncSendButtons();}
+  }
+}
+
+async function readChatMessages(chatId){
+  const messages=[];
+  for(let start=0;;start+=250){
+    const {data,error}=await sb.from('messages').select('*').eq('chat_id',chatId).order('created_at').order('id').range(start,start+249);
+    if(error)throw error;
+    messages.push(...data);
+    if(data.length<250)return messages;
+  }
+}
+
+async function sendMessage(value){
+  const content=value.trim();
+  if(isSending||opening||(!content&&!queued.length))return;
+  const scope=getBoardContext();
+  if(scope.mode!=='off'&&(board.busy||board.loading)){
+    showToast('Wait for the whiteboard to finish saving.',true);
+    return;
+  }
+  const route=navigation;
+  const files=[...queued];
+  let userMessage, pending;
+  isSending=true;
+  renderQueued();
+  syncSendButtons();
+  try{
+    const chat=await ensureChat();
+    if(route!==navigation)return;
+    for(const entry of files)if(!entry.asset)entry.asset=await assets.upload(chat.id,entry.file);
+    const {data,error}=await sb.from('messages').insert({
+      chat_id:chat.id,role:'user',content,asset_ids:files.map(entry=>entry.asset.id)
+    }).select().single();
+    if(error)throw new Error('Could not save your message. Try again.');
+    userMessage=data;
+    if(route===navigation){
+      resetComposer();
+      welcomeScreen.remove();
+      $('socra-chat-start')?.remove();
+      setWelcomeMode(false);
+      renderMessage('user',content,{...data,files:files.map(entry=>entry.asset)});
+      pending=showLoadingIndicator();
+    }
+    sb.from('chats').update({updated_at:new Date().toISOString()}).eq('id',chat.id).then(()=>{});
+    await completeTurn(chat,userMessage.id,scope,route);
+  }catch(error){
+    if(route===navigation){
+      showToast(error.message||'Socra could not reply. Try again.',true);
+      if(userMessage)showRetry(currentChat,userMessage.id,scope,route);
+    }
+  }finally{
+    pending?.remove();
+    isSending=false;
+    syncSendButtons();
+    renderQueued();
+  }
+}
+
+async function completeTurn(chat,turnId,scope,route){
+  const response=await aiClient.sendTurn(chat.id,turnId,scope);
+  if(route===navigation&&!$('message-'+response.id)){
+    renderMessage('assistant',response.content,response);
+    if(response.commentPlaced&&workspaceDoc?.chat_id===chat.id)await board.refresh();
+    if(response.commentUnavailable)showToast('Socra could not place the comment because its card is unavailable.',true);
+  }
+  if(response.metrics&&!response.replayed)await metricsManager.saveMetrics(response.metrics,chat.id);
+  if(response.title&&chat.title==='New Conversation'){
+    const {error}=await sb.from('chats').update({title:response.title}).eq('id',chat.id);
+    if(!error){chat.title=response.title;renderChatHistory();if(route===navigation)document.title=response.title;}
+  }
+}
+
+function showRetry(chat,turnId,scope,route){
+  const {element,button}=SocraBoardUI;
+  const row=element('div','socra-message-extras');
+  const retry=button('Retry Socra’s reply',async()=>{
+    if(isSending||route!==navigation)return;
+    isSending=retry.disabled=true;
+    syncSendButtons();
+    try{await completeTurn(chat,turnId,scope,route);row.remove();}
+    catch(error){if(route===navigation)showToast(error.message,true);}
+    finally{isSending=retry.disabled=false;syncSendButtons();}
+  },'board-button');
+  row.append(retry);
+  chatMessages.append(row);
+  row.scrollIntoView({block:'nearest'});
+}
+
+function markdownHtml(source){
+  if(!window.DOMPurify?.isSupported||!window.marked)return escapeHtml(source);
+  const maths=new Map();
+  const saveMath=(match,formula,displayMode)=>{
+    if(!window.katex)return match;
+    try{
+      const key='SOCRA'+crypto.randomUUID().replaceAll('-','')+'MATH';
+      maths.set(key,katex.renderToString(formula.trim(),{displayMode,throwOnError:false}));
+      return key;
+    }catch{return match;}
+  };
+  // Protect code and math from Markdown escaping before sanitizing the HTML.
+  const protectedText=source.replace(/(^[ \t]*(?:\x60{3,}|~{3,})[^\n]*\n[\s\S]*?^[ \t]*(?:\x60{3,}|~{3,})[^\n]*$|\x60+[^\n]*?\x60+)|\\\[([\s\S]+?)\\\]|\$\$([\s\S]+?)\$\$|\\\(([\s\S]+?)\\\)|(?<![\\$])\$(?![\s$])([^\n]+?)(?<![\s$])\$(?!\$)/gm,
+    (match,code,display,displayDollars,inline,inlineDollars)=>code||saveMath(match,display??displayDollars??inline??inlineDollars,display!=null||displayDollars!=null));
+  const root=document.createElement('div');
+  root.append(DOMPurify.sanitize(marked.parse(protectedText),{
+    RETURN_DOM_FRAGMENT:true,FORBID_TAGS:['style','form','iframe','object','embed']
+  }));
+  if(maths.size){
+    const pattern=/(SOCRA[a-f0-9]{32}MATH)/g;
+    const textNodes=document.createTreeWalker(root,NodeFilter.SHOW_TEXT);
+    const nodes=[];
+    while(textNodes.nextNode())nodes.push(textNodes.currentNode);
+    for(const node of nodes){
+      const parts=node.data.split(pattern);
+      if(parts.length===1)continue;
+      const resolved=document.createDocumentFragment();
+      for(const part of parts){
+        const html=maths.get(part);
+        if(!html){resolved.append(part);continue;}
+        const template=document.createElement('template');
+        template.innerHTML=html;
+        resolved.append(template.content);
+      }
+      node.replaceWith(resolved);
+    }
+  }
+  return root.innerHTML;
+}
+
+function renderMessage(role,content,record={}){
   const msg=document.createElement('div');msg.className=`message ${role}`;
+  if(record.id){msg.id='message-'+record.id;msg.tabIndex=-1;}
   const roleLabel=role==='user'?'You':'Socra';
   // Strip leaked chat-template tokens + analysis/CoT leakage + metrics/title blocks
   let cleaned=content
@@ -461,18 +563,8 @@ function renderMessage(role,content){
     // Inline: matches labels embedded in text like ...text.**Reflection Prompt**
     const intvInlineRe=new RegExp('[ \\t]*(\\*{1,2}|_{1,2})('+interventionTypes+')\\1[ \\t]*','gi');
     processed=processed.replace(intvInlineRe,' ');
-    // Step 1: Convert \[...\] display math to $$...$$ for consistent handling
-    processed=processed.replace(/\\\[([\s\S]+?)\\\]/g,(m,f)=>'$$'+f+'$$');
-    // Step 2: Convert \(...\) inline math to $...$ for consistent handling
-    processed=processed.replace(/\\\(([\s\S]+?)\\\)/g,(m,f)=>'$'+f+'$');
-    // Step 3: Render display math $$...$$ (including multiline)
-    processed=processed.replace(/\$\$([\s\S]+?)\$\$/g,(m,f)=>{try{return '<div class="katex-display">'+katex.renderToString(f.trim(),{displayMode:true,throwOnError:false})+'</div>';}catch(e){return '<code>'+escapeHtml(m)+'</code>';}});
-    // Step 4: Render inline math $...$ — opening $ must NOT be followed by space,
-    // closing $ must NOT be preceded by space. This prevents matching currency like $2 or $1.50.
-    processed=processed.replace(/(?<!\$)\$(?!\s)(?!\$)([\s\S]+?)(?<!\s)(?<!\$)\$(?!\$)/g,(m,f)=>{try{return katex.renderToString(f.trim(),{displayMode:false,throwOnError:false});}catch(e){return '<code>'+escapeHtml(m)+'</code>';}});
-    // Step 5: Markdown via marked.parse()
-    rendered=marked.parse(processed);
-  }catch(e){rendered=escapeHtml(rawMarkdown);}
+    rendered=markdownHtml(processed);
+  }catch{rendered=escapeHtml(rawMarkdown);}
   const copyIcon='<svg width="14" height="14" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2"><rect x="9" y="9" width="13" height="13" rx="2" ry="2"></rect><path d="M5 15H4a2 2 0 0 1-2-2V4a2 2 0 0 1 2-2h9a2 2 0 0 1 2 2v1"></path></svg>';
   const copyCls=role==='user'?'msg-copy-btn hover-reveal':'msg-copy-btn always-show';
   msg.innerHTML=`<div class="message-role">${roleLabel}</div><div class="message-bubble">${rendered}</div><button class="${copyCls}" title="Copy">${copyIcon}</button>`;
@@ -495,184 +587,317 @@ function renderMessage(role,content){
       setTimeout(()=>{copyBtn.innerHTML=copyIcon;copyBtn.classList.remove('copied');},2000);
     });
   }
+  renderMessageExtras(msg,record);
   chatMessages.appendChild(msg);chatMessages.scrollTop=chatMessages.scrollHeight;
 }
 
 function showLoadingIndicator(){
   const el=document.createElement('div');el.className='ai-loading';el.id='ai-loading';
   el.innerHTML=`<div class="ai-loading-bubble"><div class="ai-loading-dots"><div class="ai-loading-dot"></div><div class="ai-loading-dot"></div><div class="ai-loading-dot"></div></div><div class="ai-loading-text"><span>Socra is thinking...</span></div></div>`;
-  chatMessages.appendChild(el);chatMessages.scrollTop=chatMessages.scrollHeight;
+  chatMessages.appendChild(el);chatMessages.scrollTop=chatMessages.scrollHeight;return el;
 }
-function hideLoadingIndicator(){const el=$('ai-loading');if(el)el.remove();}
+function boardTitle(row){return row.title==='Untitled Document'?'Untitled Whiteboard':row.title;}
 
-async function createWorkspaceDocument(){
-  if(!currentChat){showToast('Start a chat first.',true);return;}
+async function mountWhiteboard(data,files,visible){
+  workspaceDoc=data;
+  workspaceTitle.value=boardTitle(data);
+  board.reset(data,files);
+  if(visible)openWorkspacePanel();
+  else reopenWorkspaceBtn.classList.remove('hidden');
+  setWelcomeMode(false);
+  welcomeScreen.remove();
+  if(!chatMessages.childElementCount){
+    const hint=SocraBoardUI.element('div','socra-chat-start','Ask Socra about what you’re working on.');
+    hint.id='socra-chat-start';
+    chatMessages.append(hint);
+  }
+  await board.refresh(true);
+}
+
+async function createWhiteboard(){
+  if(opening)return;
   if(workspaceDoc){openWorkspacePanel();return;}
-  const{data,error}=await sb.from('workspace_documents').insert({chat_id:currentChat.id,user_id:currentUser.id,title:'Untitled Document',content:''}).select().single();
-  if(error){showToast('Failed to create document.',true);return;}
-  workspaceDoc=data;editor.setContent('');workspaceTitle.value=data.title;openWorkspacePanel();
+  const route=navigation;
+  if(creatingBoard===route)return;
+  creatingBoard=route;
+  try{
+    const chat=await ensureChat();
+    if(route!==navigation)return;
+    const {error}=await sb.from('workspace_documents').upsert({
+      chat_id:chat.id,user_id:currentUser.id,title:'Untitled Whiteboard'
+    },{onConflict:'chat_id',ignoreDuplicates:true});
+    if(error)throw error;
+    const [{data,error:readError},files]=await Promise.all([
+      sb.from('workspace_documents').select('id,chat_id,title,updated_at').eq('chat_id',chat.id).single(),
+      assets.list(chat.id)
+    ]);
+    if(readError)throw readError;
+    if(route===navigation){
+      if(!composerInput.value)composerInput.value=welcomeComposerInput.value;
+      await mountWhiteboard(data,files,true);
+      syncSendButtons();
+    }
+  }catch{if(route===navigation)showToast('Could not open the whiteboard. Try again.',true);}
+  finally{if(creatingBoard===route)creatingBoard=null;}
 }
 
-async function loadWorkspaceDocument(chatId){
-  const{data,error}=await sb.from('workspace_documents').select('*').eq('chat_id',chatId).single();
-  if(error||!data){workspaceDoc=null;closeWorkspacePanel();return;}
-  workspaceDoc=data;editor.setContent(data.content||'');workspaceTitle.value=data.title||'Untitled Document';openWorkspacePanel();
-}
-
-async function saveWorkspaceDocument(content){
+function openWorkspacePanel(){
   if(!workspaceDoc)return;
-  await sb.from('workspace_documents').update({content,updated_at:new Date().toISOString()}).eq('id',workspaceDoc.id);
+  workspacePanel.classList.remove('hidden');
+  reopenWorkspaceBtn.classList.add('hidden');
+  chatPanel.classList.add('workspace-open');
+  board.show();
+  autoResizeComposer();
+  syncBoardContext();
 }
 
-function openWorkspacePanel(){workspacePanel.classList.remove('hidden');reopenWorkspaceBtn.classList.add('hidden');chatPanel.classList.add('workspace-open');// Reflow composer height since the chat panel just got narrower
-  requestAnimationFrame(autoResizeComposer);}
-function closeWorkspacePanel(){workspacePanel.classList.add('hidden');if(workspaceDoc)reopenWorkspaceBtn.classList.remove('hidden');chatPanel.classList.remove('workspace-open');// Reflow composer height since the chat panel just got wider
-  requestAnimationFrame(autoResizeComposer);}
+function closeWorkspacePanel(){
+  workspacePanel.classList.add('hidden');
+  reopenWorkspaceBtn.classList.toggle('hidden',!workspaceDoc);
+  chatPanel.classList.remove('workspace-open');
+  autoResizeComposer();
+  syncBoardContext();
+}
 
-// ============================================
-// Documents View (list + single document)
-// ============================================
-// Helper: close all documents views and show the chat split
 function closeDocumentsViews(){
   documentsView.classList.add('hidden');
-  documentSingleView.classList.add('hidden');
   $('workspace-chat-split').classList.remove('hidden');
 }
 
-async function openDocumentsView(){
-  // Hide the chat split, show the documents list
-  $('workspace-chat-split').classList.add('hidden');
-  documentSingleView.classList.add('hidden');
-  documentsView.classList.remove('hidden');
-  // Hide the "Reopen Document" button — we're leaving the chat context
-  if(reopenWorkspaceBtn)reopenWorkspaceBtn.classList.add('hidden');
-  // Exit doc-only mode if active
+async function openDocumentsView(skipPush=false){
+  const route=++navigation;
+  opening=false;
   exitDocOnlyMode();
-  // Deactivate sidebar buttons, activate the Documents button
-  document.querySelectorAll('.chat-item').forEach(i=>i.classList.remove('active'));
+  $('workspace-chat-split').classList.add('hidden');
+  documentsView.classList.remove('hidden');
+  reopenWorkspaceBtn.classList.add('hidden');
+  documentsLink.classList.add('active');
   newChatBtn.classList.remove('active');
-  if(documentsLink)documentsLink.classList.add('active');
-  // Update URL
-  history.pushState({},'','/app.html/documents');
-  document.title='Socra—Documents';
-  // Load documents
-  await loadDocumentsList();
+  document.querySelectorAll('.chat-item').forEach(item=>item.classList.remove('active'));
+  if(!skipPush)history.pushState({},'',boardPath);
+  document.title='Whiteboards — Socra';
+  const {element,button}=SocraBoardUI;
+  documentsList.replaceChildren(element('p','documents-loading','Loading your whiteboards…'));
+  const {data,error}=await sb.from('workspace_documents').select('id,title,updated_at').order('updated_at',{ascending:false});
+  if(route!==navigation)return;
+  if(error||!data.length){
+    documentsList.replaceChildren(element('p','documents-empty',error?'Could not load whiteboards. Open the list again to retry.':'Create a whiteboard from any chat.'));
+    return;
+  }
+  const grid=element('div','documents-grid');
+  for(const row of data){
+    const card=button('',()=>openSingleWhiteboard(row.id),'document-card');
+    card.append(element('strong','document-card-title',boardTitle(row)),
+      element('span','document-card-meta',new Date(row.updated_at).toLocaleDateString(undefined,{dateStyle:'medium'})));
+    grid.append(card);
+  }
+  documentsList.replaceChildren(grid);
 }
 
 function closeDocumentsView(){
-  closeDocumentsViews();
-  if(documentsLink)documentsLink.classList.remove('active');
-  // Go back to the current chat (or new chat)
-  if(window.location.pathname.includes('/documents')){
-    history.pushState({},'','/app.html');
-  }
-  document.title=currentChat?(currentChat.title||'Socra'):'Socra';
+  if(currentChat)openChat(currentChat.id,false,{showBoard:!workspacePanel.classList.contains('hidden')});
+  else createNewChat();
 }
 
-async function loadDocumentsList(){
-  if(!documentsList)return;
-  documentsList.innerHTML='<div class="documents-loading">Loading your documents...</div>';
-  try{
-    const{data,error}=await sb.from('workspace_documents').select('*').eq('user_id',currentUser.id).order('updated_at',{ascending:false});
-    if(error)throw error;
-    if(!data||!data.length){
-      documentsList.innerHTML='<div class="documents-empty">No documents yet. Create one from a chat by clicking the Document button.</div>';
-      return;
-    }
-    const grid=document.createElement('div');
-    grid.className='documents-grid';
-    data.forEach(doc=>{
-      const card=document.createElement('div');
-      card.className='document-card';
-      card.dataset.docId=doc.id;
-      card.dataset.chatId=doc.chat_id;
-      // Generate preview: strip markdown, take first ~200 chars
-      const previewText=doc.content?doc.content.replace(/[#*`>\-_\[\]()]/g,'').replace(/\n+/g,' ').trim().substring(0,200):'No content yet.';
-      const updated=new Date(doc.updated_at).toLocaleDateString(undefined,{month:'short',day:'numeric',year:'numeric'});
-      card.innerHTML=`<div class="document-card-title">${escapeHtml(doc.title||'Untitled Document')}</div><div class="document-card-preview">${escapeHtml(previewText)}</div><div class="document-card-meta"><svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2"><circle cx="12" cy="12" r="10"></circle><polyline points="12 6 12 12 16 14"></polyline></svg>${updated}</div>`;
-      card.addEventListener('click',()=>openSingleDocument(doc.id));
-      grid.appendChild(card);
-    });
-    documentsList.innerHTML='';
-    documentsList.appendChild(grid);
-  }catch(err){
-    console.error('Failed to load documents:',err);
-    documentsList.innerHTML='<div class="documents-empty">Failed to load documents. Please try again.</div>';
+async function openSingleWhiteboard(id,skipPush=false){
+  const route=++navigation;
+  const {data,error}=await sb.from('workspace_documents').select('id,chat_id').eq('id',id).maybeSingle();
+  if(route!==navigation)return;
+  if(error||!data){
+    await openDocumentsView(skipPush);
+    showToast('This whiteboard could not be opened.',true);
+    return;
   }
+  if(!chats.some(chat=>chat.id===data.chat_id))await loadChats();
+  if(route!==navigation)return;
+  if(!skipPush)history.pushState({},'',boardPath+'/'+id);
+  await openChat(data.chat_id,true,{showBoard:true,boardOnly:true});
 }
 
-async function openSingleDocument(docId){
-  try{
-    const{data,error}=await sb.from('workspace_documents').select('*').eq('id',docId).single();
-    if(error||!data)throw error;
-    // Close documents views, show the workspace-chat-split
-    closeDocumentsViews();
-    $('workspace-chat-split').classList.remove('hidden');
-    // Hide the "Reopen Document" button since we're opening the document now
-    if(reopenWorkspaceBtn)reopenWorkspaceBtn.classList.add('hidden');
-    // Load the document into the workspace editor WITHOUT opening the chat.
-    // We set currentChat to the doc's chat so saveWorkspaceDocument works,
-    // but we don't call openChat() (which would load messages + show chat).
-    workspaceDoc=data;
-    editor.setContent(data.content||'');
-    workspaceTitle.value=data.title||'Untitled Document';
-    openWorkspacePanel();
-    // Enter doc-only mode: workspace panel takes full width, chat panel hidden
-    $('workspace-chat-split').classList.add('doc-only-mode');
-    chatPanel.classList.add('workspace-open');
-    // Show the "Show Chat" button, hide the close-workspace button (closing goes back to documents)
-    const showChatBtn=$('show-chat-btn');
-    if(showChatBtn)showChatBtn.style.display='flex';
-    // Set currentChat so the "Show Chat" button can open it
-    currentChat={id:data.chat_id,title:data.title||'Untitled Document'};
-    // Update URL
-    history.pushState({docId},'','/app.html/documents/'+docId);
-    document.title=(data.title||'Untitled Document')+' — Socra';
-  }catch(err){
-    console.error('Failed to load document:',err);
-    showToast('Failed to load document.',true);
-  }
-}
-
-function closeSingleDocument(){
-  // Go back to the documents list
-  exitDocOnlyMode();
-  workspacePanel.classList.add('hidden');
-  documentsView.classList.remove('hidden');
-  $('workspace-chat-split').classList.add('hidden');
-  history.pushState({},'','/app.html/documents');
-  document.title='Socra—Documents';
+function setBoardOnly(){
+  if(!workspaceDoc)return;
+  $('workspace-chat-split').classList.add('doc-only-mode');
+  $('show-chat-btn').style.display='';
+  closeWorkspace.title='Back to whiteboards';
+  document.title=boardTitle(workspaceDoc)+' — Socra';
+  board.fit();
 }
 
 function exitDocOnlyMode(){
-  // Exit doc-only mode: restore the split view (workspace + chat)
   $('workspace-chat-split').classList.remove('doc-only-mode');
-  const showChatBtn=$('show-chat-btn');
-  if(showChatBtn)showChatBtn.style.display='none';
+  $('show-chat-btn').style.display='none';
+  closeWorkspace.title='Close workspace';
 }
 
-async function showChatFromDoc(){
-  // Exit doc-only mode and open the full chat
+function showChatFromBoard(){
+  if(!$('workspace-chat-split').classList.contains('doc-only-mode'))return;
   exitDocOnlyMode();
-  // Now open the chat properly (loads messages + keeps workspace panel open in split view)
-  if(currentChat&&currentChat.id){
-    const chatId=currentChat.id;
-    currentChat=null; // reset so openChat reloads it
-    const exists=chats.find(c=>c.id===chatId);
-    if(!exists){await loadChats();}
-    await openChat(chatId);
+  if(currentChat){
+    history.pushState({},'','/chat/'+currentChat.id);
+    document.title=currentChat.title||'Socra';
+  }
+  board.fit();
+  autoResizeComposer();
+}
+
+function getBoardContext(){
+  const ids=board?[...board.selected]:[];
+  if(!workspaceDoc||scopeMode==='off'||scopeMode==='selected'&&!ids.length)return {mode:'off'};
+  return scopeMode==='all'?{mode:'all'}:{mode:'selected',ids};
+}
+
+function syncBoardContext(){
+  $('board-context-tools').hidden=!workspaceDoc;
+  const count=board?.selected.size||0;
+  if(!count&&scopeMode==='selected')scopeMode='off';
+  $('board-context-selected').textContent=count?'Use selection ('+count+')':'Use selection';
+  $('board-context-selected').disabled=!count;
+  $('board-context-selected').setAttribute('aria-pressed',String(scopeMode==='selected'));
+  $('board-context-all').setAttribute('aria-pressed',String(scopeMode==='all'));
+}
+
+function askAboutSelection(){
+  scopeMode='selected';
+  showChatFromBoard();
+  syncBoardContext();
+  composerInput.focus();
+}
+
+function jumpToReply(id){
+  showChatFromBoard();
+  const reply=$('message-'+id);
+  if(!reply){showToast('This reply is no longer available.',true);return;}
+  reply.scrollIntoView({block:'center'});
+  reply.focus({preventScroll:true});
+  reply.classList.add('socra-reply-focus');
+  setTimeout(()=>reply.classList.remove('socra-reply-focus'),2200);
+}
+
+function renderMessageExtras(node,record){
+  const {element,button,plotCard,validPlot}=SocraBoardUI;
+  const extras=element('div','socra-message-extras');
+  const pin=async action=>{
+    const route=navigation;
+    await createWhiteboard();
+    if(route===navigation&&workspaceDoc)await action();
+  };
+  for(const file of record.files||[]){
+    const group=element('div','socra-file-wrap');
+    const control=button('Pin to board',()=>pin(()=>board.addFiles([file])),'board-button');
+    control.setAttribute('aria-label','Pin '+file.name+' to board');
+    group.append(assets.chip(file),control);
+    extras.append(group);
+  }
+  if(validPlot(record.plot)){
+    extras.append(plotCard(record.plot,true),button('Pin graph to board',()=>pin(()=>board.addPlot(record.plot)),'board-button'));
+  }
+  if(Array.isArray(record.board_sources)&&record.board_sources.length){
+    const panel=element('details','socra-source-list');
+    const chips=element('div');
+    panel.append(element('summary','','Context shared with Socra'),chips);
+    for(const source of record.board_sources){
+      if(!source||typeof source.title!=='string')continue;
+      const name=source.title+(Array.isArray(source.pages)&&source.pages.length?' · p. '+source.pages.join(', '):'');
+      if(source.itemId)chips.append(button(name,()=>{
+        openWorkspacePanel();
+        if(!board.focusItem(source.itemId))showToast('This whiteboard item is no longer available.',true);
+      },'board-button'));
+      else chips.append(element('span','board-button',name));
+    }
+    extras.append(panel);
+  }
+  if(extras.childElementCount)node.append(extras);
+}
+
+let fileBoardId;
+function pickFiles(toBoard=false){
+  if(isSending&&!toBoard)return;
+  fileBoardId=toBoard?workspaceDoc?.id:null;
+  $('socra-file-input').click();
+}
+
+function syncSendButtons(){
+  setSendDisabled(isSending||opening||(!composerInput.value.trim()&&!queued.length));
+  welcomeSendBtn.disabled=isSending||opening||(!welcomeComposerInput.value.trim()&&!queued.length);
+}
+
+function renderQueued(){
+  const {element,button}=SocraBoardUI;
+  for(const list of attachmentLists){
+    list.replaceChildren();
+    for(const entry of queued){
+      const group=element('span','socra-file-wrap');
+      const chip=element('span','socra-file-chip');
+      if(entry.url){
+        const thumb=element('img','socra-file-thumb');
+        thumb.alt='';
+        thumb.src=entry.url;
+        chip.append(thumb);
+      }
+      chip.append(element('span','socra-file-name',entry.file.name));
+      const remove=button('×',()=>{
+        if(entry.url)URL.revokeObjectURL(entry.url);
+        queued=queued.filter(other=>other!==entry);
+        renderQueued();
+        syncSendButtons();
+      },'board-button');
+      remove.disabled=isSending;
+      remove.setAttribute('aria-label','Remove '+entry.file.name);
+      group.append(chip,remove);
+      list.append(group);
+    }
   }
 }
 
-async function openChatFromDocument(chatId){
-  // Close documents views, show the chat split, open the chat
-  closeDocumentsViews();
-  exitDocOnlyMode();
-  $('workspace-chat-split').classList.remove('hidden');
-  // Ensure the chat is in our list, then open it
-  const exists=chats.find(c=>c.id===chatId);
-  if(!exists){await loadChats();}
-  await openChat(chatId);
+function queueAttachments(files){
+  if(isSending)return;
+  for(const file of files){
+    if(queued.length>=SocraBoardUI.MAX_CHAT_FILES){showToast('You can attach up to 4 files per message.',true);break;}
+    try{
+      const mime=assets.validate(file);
+      queued.push({file,url:SocraBoardUI.imageTypes.includes(mime)?URL.createObjectURL(file):null});
+    }catch(error){showToast(error.message,true);}
+  }
+  renderQueued();
+  syncSendButtons();
+}
+
+function setupAttachments(){
+  $('welcome-attach-file').addEventListener('click',()=>pickFiles());
+  $('chat-attach-file').addEventListener('click',()=>pickFiles());
+  $('welcome-whiteboard').addEventListener('click',createWhiteboard);
+  for(const [id,mode] of [['board-context-selected','selected'],['board-context-all','all']]){
+    $(id).addEventListener('click',()=>{
+      scopeMode=scopeMode===mode?'off':mode;
+      syncBoardContext();
+    });
+  }
+  for(const input of [composerInput,welcomeComposerInput]){
+    input.addEventListener('paste',event=>{
+      const files=[...event.clipboardData.files];
+      if(files.length)queueAttachments(files);
+    });
+  }
+  $('socra-file-input').addEventListener('change',async event=>{
+    const files=[...event.target.files];
+    event.target.value='';
+    if(!files.length)return;
+    const id=fileBoardId;
+    if(!id){queueAttachments(files);return;}
+    if(workspaceDoc?.id!==id)return;
+    const chatId=workspaceDoc.chat_id;
+    const uploaded=[];
+    showToast('Uploading files…');
+    for(const file of files){
+      try{uploaded.push(await assets.upload(chatId,file));}
+      catch(error){showToast(error.message,true);}
+    }
+    if(!uploaded.length)return;
+    if(workspaceDoc?.id===id&&await board.addFiles(uploaded))return;
+    await assets.removeFiles(uploaded).catch(()=>{});
+    await sb.from('socra_assets').delete().in('id',uploaded.map(file=>file.id));
+    if(workspaceDoc?.id===id)showToast('Could not place the uploaded files. Try again.',true);
+  });
 }
 
 function setupPlanSelector(){
@@ -695,21 +920,9 @@ function setupPlanSelector(){
 }
 
 function setupDocumentsEvents(){
-  if(documentsLink)documentsLink.addEventListener('click',e=>{e.preventDefault();openDocumentsView();});
-  if(documentsCloseBtn)documentsCloseBtn.addEventListener('click',closeDocumentsView);
-  if(documentBackBtn)documentBackBtn.addEventListener('click',closeSingleDocument);
-  if(documentOpenChatBtn)documentOpenChatBtn.addEventListener('click',()=>{
-    const chatId=documentOpenChatBtn.dataset.chatId;
-    if(chatId)openChatFromDocument(chatId);
-  });
-  // Show Chat button (in workspace header when in doc-only mode)
-  const showChatBtn=$('show-chat-btn');
-  if(showChatBtn)showChatBtn.addEventListener('click',showChatFromDoc);
-}
-
-function setupFormatBar(){
-  document.querySelectorAll('.format-btn').forEach(btn=>btn.addEventListener('click',()=>{const f=btn.dataset.format;if(f)editor.insertFormatting(f);}));
-  if(formatHeading)formatHeading.addEventListener('change',()=>{const l=parseInt(formatHeading.value);if(l>0)editor.insertHeading(l);formatHeading.value='';});
+  documentsLink.addEventListener('click',()=>openDocumentsView());
+  documentsCloseBtn.addEventListener('click',closeDocumentsView);
+  $('show-chat-btn').addEventListener('click',showChatFromBoard);
 }
 
 function setupEvents(){
@@ -724,27 +937,35 @@ function setupEvents(){
   newChatBtn.addEventListener('click',createNewChat);
   sendBtn.addEventListener('click',()=>sendMessage(composerInput.value));
   if(sendBtnAction)sendBtnAction.addEventListener('click',()=>sendMessage(composerInput.value));
-  composerInput.addEventListener('keydown',e=>{if(e.key==='Enter'&&!e.shiftKey){e.preventDefault();sendMessage(composerInput.value);}});
-  composerInput.addEventListener('input',()=>{autoResizeComposer();setSendDisabled(!composerInput.value.trim()||isSending);});
+  composerInput.addEventListener('keydown',e=>{if(e.key==='Enter'&&!e.shiftKey&&!e.isComposing){e.preventDefault();sendMessage(composerInput.value);}});
+  composerInput.addEventListener('input',()=>{autoResizeComposer();syncSendButtons();});
   // Welcome composer — same behavior, sends first message and switches to chat layout
   if(welcomeSendBtn)welcomeSendBtn.addEventListener('click',()=>sendMessage(welcomeComposerInput.value));
   if(welcomeComposerInput){
-    welcomeComposerInput.addEventListener('keydown',e=>{if(e.key==='Enter'&&!e.shiftKey){e.preventDefault();sendMessage(welcomeComposerInput.value);}});
-    welcomeComposerInput.addEventListener('input',()=>{autoResizeComposer();if(welcomeSendBtn)welcomeSendBtn.disabled=!welcomeComposerInput.value.trim()||isSending;});
+    welcomeComposerInput.addEventListener('keydown',e=>{if(e.key==='Enter'&&!e.shiftKey&&!e.isComposing){e.preventDefault();sendMessage(welcomeComposerInput.value);}});
+    welcomeComposerInput.addEventListener('input',()=>{autoResizeComposer();syncSendButtons();});
   }
-  workspaceBtn.addEventListener('click',createWorkspaceDocument);
+  workspaceBtn.addEventListener('click',createWhiteboard);
   const workspaceBtnAction=$('workspace-btn-action');
-  if(workspaceBtnAction)workspaceBtnAction.addEventListener('click',createWorkspaceDocument);
+  if(workspaceBtnAction)workspaceBtnAction.addEventListener('click',createWhiteboard);
   closeWorkspace.addEventListener('click',()=>{
     // If in doc-only mode (opened from Documents view), go back to documents list
     if($('workspace-chat-split').classList.contains('doc-only-mode')){
-      closeSingleDocument();
+      openDocumentsView();
     }else{
       closeWorkspacePanel();
     }
   });
-  reopenWorkspaceBtn.addEventListener('click',openWorkspacePanel);
-  workspaceTitle.addEventListener('change',async()=>{if(workspaceDoc)await sb.from('workspace_documents').update({title:workspaceTitle.value,updated_at:new Date().toISOString()}).eq('id',workspaceDoc.id);});
+  reopenWorkspaceBtn.addEventListener('click',createWhiteboard);
+  workspaceTitle.addEventListener('change',async()=>{
+    const workspace=workspaceDoc;
+    if(!workspace)return;
+    const title=workspaceTitle.value.trim()||'Untitled Whiteboard';
+    const {error}=await sb.from('workspace_documents').update({title,updated_at:new Date().toISOString()}).eq('id',workspace.id);
+    if(workspaceDoc!==workspace)return;
+    if(error){showToast('Could not save the whiteboard title.',true);workspaceTitle.value=boardTitle(workspace);}
+    else{workspace.title=title;workspaceTitle.value=title;}
+  });
   // Welcome presets have been removed from the UI; keep this listener defensive in case the element reappears.
   if(welcomePresets)welcomePresets.addEventListener('click',e=>{const p=e.target.closest('.welcome-preset');if(p){
     const target=welcomeComposerInput&&chatPanel.classList.contains('welcome-active')?welcomeComposerInput:composerInput;
@@ -808,7 +1029,7 @@ function setWelcomeMode(active){
   if(active){
     chatPanel.classList.add('welcome-active');
     // Auto-focus the welcome composer for quick start
-    if(welcomeComposerInput)setTimeout(()=>welcomeComposerInput.focus(),50);
+    if(welcomeComposerInput)setTimeout(()=>{if(chatPanel.classList.contains('welcome-active'))welcomeComposerInput.focus();},50);
   }else{
     chatPanel.classList.remove('welcome-active');
   }

@@ -6,8 +6,6 @@
  * - Active line/block shows markdown syntax for editing.
  * - Inactive lines hide markdown markers and render headings, lists, bold,
  *   italic, inline code, inline math, display math, code blocks, and Socra
- *   question blocks.
- * - `?question?` renders as a clickable block that sends the question to AI.
  */
 (function () {
     'use strict';
@@ -159,31 +157,6 @@
             }
         }
 
-        class QuestionWidget extends cm.WidgetType {
-            constructor(question) {
-                super();
-                this.question = question;
-            }
-            eq(other) {
-                return other.question === this.question;
-            }
-            toDOM() {
-                const button = document.createElement('button');
-                button.type = 'button';
-                button.className = 'cm-live-question-block';
-                button.dataset.question = this.question;
-                button.innerHTML = `<span class="cm-live-question-icon">?</span><span>${escapeHtml(this.question)}</span>`;
-                button.addEventListener('mousedown', (event) => event.preventDefault());
-                button.addEventListener('click', () => {
-                    if (window.sendMessage) window.sendMessage(this.question);
-                });
-                return button;
-            }
-            ignoreEvent() {
-                return false;
-            }
-        }
-
         class CodeBlockWidget extends cm.WidgetType {
             constructor(language, code) {
                 super();
@@ -227,7 +200,7 @@
             }
         }
 
-        return { TextWidget, LatexInlineWidget, LatexBlockWidget, QuestionWidget, CodeBlockWidget };
+        return { TextWidget, LatexInlineWidget, LatexBlockWidget, CodeBlockWidget };
     }
 
     function addRange(ranges, decoration, from, to = from) {
@@ -369,20 +342,6 @@
 
             if (wholeLineActive(state, line)) continue;
 
-            const question = text.match(/^\s*\?([^?\n]+)\?\s*$/);
-            if (question) {
-                addRange(
-                    ranges,
-                    cm.Decoration.replace({
-                        widget: new widgets.QuestionWidget(question[1].trim()),
-                        block: true,
-                    }),
-                    line.from,
-                    line.to,
-                );
-                continue;
-            }
-
             if (heading) {
                 addRange(ranges, cm.Decoration.replace({ inclusive: false }), line.from, line.from + heading[0].length);
             }
@@ -504,22 +463,18 @@
     }
 
     class MarkdownEditor {
-        constructor(_textarea, _previewEl, options = {}) {
-            this.rawMarkdown = '';
-            this.autoSaveCallback = options.autoSave || null;
-            this.autoSaveDelay = options.autoSaveDelay || 1500;
-            this.autoSaveTimer = null;
-            this.lastSavedContent = '';
+        constructor(host, options = {}) {
+            this.rawMarkdown = options.content || '';
+            this.changeCallback = options.onChange || null;
             this.root = null;
             this.editorHost = null;
             this.view = null;
             this.cm = null;
             this._suppressAutosave = false;
-            this.ready = this._init();
+            this.ready = this._init(host);
         }
 
-        async _init() {
-            const editorSplit = document.querySelector('.editor-split');
+        async _init(editorSplit) {
             if (!editorSplit) return;
             editorSplit.innerHTML = '';
 
@@ -533,6 +488,7 @@
 
             this.cm = await loadCodeMirror();
             const cm = this.cm;
+            if (this.destroyed) return;
             this.view = new cm.EditorView({
                 parent: this.editorHost,
                 doc: this.rawMarkdown,
@@ -552,11 +508,10 @@
                     cm.EditorView.updateListener.of((update) => {
                         if (!update.docChanged || this._suppressAutosave) return;
                         this.rawMarkdown = update.state.doc.toString();
-                        this._scheduleAutoSave();
+                        this.changeCallback?.(this.rawMarkdown);
                     }),
                 ],
             });
-            this.lastSavedContent = this.rawMarkdown;
         }
 
         _focusEditor() {
@@ -630,7 +585,6 @@
                 });
             }
             this._suppressAutosave = false;
-            this.lastSavedContent = this.rawMarkdown;
         }
 
         getContent() {
@@ -658,9 +612,6 @@
                     case 'latex-display':
                         this._wrapBlock('$$', '$$');
                         break;
-                    case 'question':
-                        this._wrapSelection('?', '?');
-                        break;
                     case 'bullet-list':
                         this._insertLinePrefix('- ');
                         break;
@@ -677,15 +628,9 @@
             this.ready.then(() => this._insertLinePrefix('#'.repeat(level) + ' '));
         }
 
-        _scheduleAutoSave() {
-            if (this.autoSaveTimer) clearTimeout(this.autoSaveTimer);
-            this.autoSaveTimer = setTimeout(() => {
-                const content = this.getContent();
-                if (this.autoSaveCallback && content !== this.lastSavedContent) {
-                    this.lastSavedContent = content;
-                    this.autoSaveCallback(content);
-                }
-            }, this.autoSaveDelay);
+        destroy() {
+            this.destroyed = true;
+            this.view?.destroy();
         }
     }
 

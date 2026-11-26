@@ -597,10 +597,6 @@ img { max-width: 100%; height: auto; display: block; }
 .milkdown-live-editor .milkdown-latex-inline-edit .container button { width: 24px; height: 24px; cursor: pointer; border-radius: var(--r); }
 .milkdown-live-editor .milkdown-latex-inline-edit .container button:hover { background: var(--primary-06); }
 .milkdown-live-editor .milkdown-latex-inline-edit .ProseMirror { min-width: 174px; max-width: 294px; padding: 0; font-family: var(--font-mono); }
-.socra-question-block { position: relative; display: block; margin: 8px 0; padding: 8px 12px 8px 42px; border-left: 3px solid var(--primary); border-radius: 0 var(--r) var(--r) 0; background: var(--primary-06); color: transparent; font-size: 0; cursor: pointer; }
-.socra-question-block::before { content: '?'; position: absolute; left: 12px; top: 9px; display: inline-flex; align-items: center; justify-content: center; width: 20px; height: 20px; border-radius: var(--r-full); background: var(--primary); color: #FFFFFF; font-size: 12px; font-weight: 700; }
-.socra-question-block::after { content: attr(data-question); color: var(--ink); font-size: 16px; line-height: 1.6; }
-.socra-question-block:hover { background: var(--primary-10); }
 /* ============================================
    CodeMirror — Socra Theme with Live Preview (v3)
    ============================================ */
@@ -696,11 +692,6 @@ img { max-width: 100%; height: auto; display: block; }
 .md-list-item { list-style-type: disc; }
 .live-editor hr { border: none; border-top: 1px solid var(--border); margin: 16px 0; }
 
-/* Question blocks — use display: inline so cursor can enter text in contentEditable.
-   The ::before circle is styled separately and doesn't block cursor navigation. */
-.live-editor .question-block { background: var(--primary-06); border-left: 3px solid var(--primary); padding: 6px 12px; border-radius: 0 var(--r) var(--r) 0; cursor: pointer; margin: 4px 0; display: inline; color: var(--ink); }
-.live-editor .question-block:hover { background: var(--primary-10); }
-.live-editor .question-block::before { content: '?'; display: inline-flex; align-items: center; justify-content: center; width: 20px; height: 20px; background: var(--primary); color: #FFFFFF; border-radius: var(--r-full); font-size: 12px; font-weight: 700; margin-right: 6px; vertical-align: middle; }
 
 /* KaTeX — no scrollbars, full height always renders */
 .md-katex { display: inline; }
@@ -1399,8 +1390,6 @@ img { max-width: 100%; height: auto; display: block; }
 [data-theme="dark"] .md-code-block-content { color: var(--ink); background: transparent; }
 [data-theme="dark"] .md-blockquote { background: var(--primary-06); color: var(--ink-muted); border-left-color: var(--primary); }
 [data-theme="dark"] .md-code-fence-line, [data-theme="dark"] .md-code-line { background: var(--surface-1); border-left-color: var(--border-strong); }
-[data-theme="dark"] .live-editor .question-block { background: var(--primary-06); border-left-color: var(--primary); color: var(--ink); }
-[data-theme="dark"] .live-editor .question-block::before { background: var(--primary); color: #1C1C1C; }
 [data-theme="dark"] .live-editor a, [data-theme="dark"] .md-link { color: var(--primary-hover); }
 
 /* Chat messages in dark mode */
@@ -1548,9 +1537,6 @@ img { max-width: 100%; height: auto; display: block; }
 .cm-live-italic { font-style: italic; }
 .cm-live-inline-code { font-family: var(--font-mono); background: var(--surface-2); border-radius: 4px; padding: 2px 5px; font-size: 0.9em; }
 .cm-live-list-marker { display: inline-block; min-width: 1.35em; color: var(--ink); }
-.cm-live-question-block { width: 100%; display: flex; align-items: flex-start; gap: 10px; text-align: left; margin: 6px 0; padding: 8px 12px; border-left: 3px solid var(--primary); border-radius: 0 var(--r) var(--r) 0; background: var(--primary-06); color: var(--ink); cursor: pointer; font: inherit; line-height: 1.6; }
-.cm-live-question-block:hover { background: var(--primary-10); }
-.cm-live-question-icon { display: inline-flex; align-items: center; justify-content: center; width: 20px; min-width: 20px; height: 20px; margin-top: 3px; border-radius: var(--r-full); background: var(--primary); color: #FFFFFF; font-size: 12px; font-weight: 700; }
 .cm-live-latex-inline { display: inline-block; vertical-align: middle; }
 .cm-live-latex-block { display: block; margin: 12px 0; overflow-x: auto; text-align: center; }
 .cm-live-latex-block .katex-display { margin: 0; }
@@ -1560,4 +1546,3 @@ img { max-width: 100%; height: auto; display: block; }
 .cm-live-code-lang { position: absolute; top: 8px; right: 12px; font-family: var(--font); font-size: 12px; color: var(--ink-muted); }
 .cm-live-code-lang + pre { padding-top: 18px; }
 [data-theme="dark"] .cm-live-editor .cm-editor { background: var(--canvas); color: var(--ink); }
-[data-theme="dark"] .cm-live-question-icon { color: #1C1C1C; }

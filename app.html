@@ -12,6 +12,7 @@
   <link rel="stylesheet" href="https://cdn.jsdelivr.net/npm/katex@0.16.9/dist/katex.min.css">
   <link rel="stylesheet" href="/css/style.css">
   <script src="/js/theme.js"></script>
+  <link rel="stylesheet" href="/css/whiteboard.css">
 </head>
 <body>
   <div class="app-layout">
@@ -26,7 +27,7 @@
       </div>
       <button class="new-chat-btn active" id="new-chat-btn"><svg width="17" height="17" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2"><line x1="12" y1="5" x2="12" y2="19"></line><line x1="5" y1="12" x2="19" y2="12"></line></svg><span>New Chat</span></button>
       <a href="/metrics.html" class="sidebar-link-btn" id="metrics-link"><svg width="17" height="17" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2"><path d="M18 20V10"></path><path d="M12 20V4"></path><path d="M6 20v-6"></path></svg><span>Cognitive Portfolio</span></a>
-      <button class="sidebar-link-btn" id="documents-link"><svg width="17" height="17" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2"><path d="M14 2H6a2 2 0 0 0-2 2v16a2 2 0 0 0 2 2h12a2 2 0 0 0 2-2V8z"></path><polyline points="14 2 14 8 20 8"></polyline><line x1="12" y1="18" x2="12" y2="12"></line><line x1="9" y1="15" x2="15" y2="15"></line></svg><span>View Documents</span></button>
+      <button class="sidebar-link-btn" id="documents-link"><svg width="17" height="17" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2"><path d="M14 2H6a2 2 0 0 0-2 2v16a2 2 0 0 0 2 2h12a2 2 0 0 0 2-2V8z"></path><polyline points="14 2 14 8 20 8"></polyline><line x1="12" y1="18" x2="12" y2="12"></line><line x1="9" y1="15" x2="15" y2="15"></line></svg><span>View Whiteboards</span></button>
       <div class="sidebar-divider"></div>
       <div class="chat-history" id="chat-history">
         <div class="chat-history-empty" id="chat-history-empty">Start a new chat to begin your Socratic journey.</div>
@@ -66,53 +67,24 @@
           </div>
         </div>
         <div class="top-bar-right">
-          <button class="reopen-workspace-btn hidden" id="reopen-workspace-btn"><svg width="14" height="14" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2"><path d="M14 2H6a2 2 0 0 0-2 2v16a2 2 0 0 0 2 2h12a2 2 0 0 0 2-2V8z"></path><polyline points="14 2 14 8 20 8"></polyline></svg>Reopen Document</button>
+          <button class="reopen-workspace-btn hidden" id="reopen-workspace-btn"><svg width="14" height="14" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2"><path d="M14 2H6a2 2 0 0 0-2 2v16a2 2 0 0 0 2 2h12a2 2 0 0 0 2-2V8z"></path><polyline points="14 2 14 8 20 8"></polyline></svg>Reopen Whiteboard</button>
         </div>
       </div>
-      <!-- Documents View (replaces workspace-chat-split when active) -->
+      <!-- Whiteboard library -->
       <div class="documents-view hidden" id="documents-view">
         <div class="documents-view-header">
-          <h2>Documents</h2>
+          <h2>Whiteboards</h2>
           <button class="documents-close-btn" id="documents-close-btn" title="Back to chat"><svg width="18" height="18" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2"><line x1="18" y1="6" x2="6" y2="18"></line><line x1="6" y1="6" x2="18" y2="18"></line></svg></button>
         </div>
         <div class="documents-list" id="documents-list">
-          <div class="documents-loading">Loading your documents...</div>
+          <div class="documents-loading">Loading your whiteboards…</div>
         </div>
-      </div>
-
-      <!-- Document View (single document, read-only with Open Chat button) -->
-      <div class="document-single-view hidden" id="document-single-view">
-        <div class="document-single-header">
-          <button class="document-back-btn" id="document-back-btn" title="Back to documents"><svg width="16" height="16" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2"><line x1="19" y1="12" x2="5" y2="12"></line><polyline points="12 19 5 12 12 5"></polyline></svg>Documents</button>
-          <h2 class="document-single-title" id="document-single-title">Untitled Document</h2>
-          <button class="document-open-chat-btn" id="document-open-chat-btn"><svg width="14" height="14" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2"><path d="M21 15a2 2 0 0 1-2 2H7l-4 4V5a2 2 0 0 1 2-2h14a2 2 0 0 1 2 2z"></path></svg>Open Chat</button>
-        </div>
-        <div class="document-single-content" id="document-single-content"></div>
       </div>
 
       <div class="workspace-chat-split" id="workspace-chat-split">
         <div class="workspace-panel hidden" id="workspace-panel">
-          <div class="workspace-header"><input type="text" class="workspace-title-input" id="workspace-title" placeholder="Document title" value="Untitled Document"><div class="workspace-actions"><button class="workspace-action-btn" id="show-chat-btn" title="Show chat" style="display:none;"><svg width="15" height="15" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2"><path d="M21 15a2 2 0 0 1-2 2H7l-4 4V5a2 2 0 0 1 2-2h14a2 2 0 0 1 2 2z"></path></svg></button><button class="workspace-action-btn" id="close-workspace" title="Close workspace"><svg width="15" height="15" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2"><line x1="18" y1="6" x2="6" y2="18"></line><line x1="6" y1="6" x2="18" y2="18"></line></svg></button></div></div>
-          <div class="format-bar">
-            <select class="format-select" id="format-heading"><option value="">Heading</option><option value="1">H1</option><option value="2">H2</option><option value="3">H3</option><option value="4">H4</option><option value="5">H5</option><option value="6">H6</option></select>
-            <div class="format-divider"></div>
-            <button class="format-btn" data-format="bold" title="Bold"><b>B</b></button>
-            <button class="format-btn" data-format="italic" title="Italic"><i>I</i></button>
-            <div class="format-divider"></div>
-            <button class="format-btn" data-format="bullet-list" title="Bullet list">&bull;</button>
-            <button class="format-btn" data-format="numbered-list" title="Numbered list">1.</button>
-            <div class="format-divider"></div>
-            <button class="format-btn" data-format="code-inline" title="Inline code">&lt;/&gt;</button>
-            <button class="format-btn" data-format="code-block" title="Code block">{}</button>
-            <div class="format-divider"></div>
-            <button class="format-btn" data-format="latex-inline" title="Inline LaTeX">$</button>
-            <button class="format-btn" data-format="latex-display" title="Display LaTeX">$$</button>
-            <div class="format-divider"></div>
-            <button class="format-btn" data-format="question" title="Ask Socra">?</button>
-          </div>
-          <div class="editor-split">
-            <!-- Live editor replaces the old split textarea+preview -->
-          </div>
+          <div class="workspace-header"><input type="text" class="workspace-title-input" id="workspace-title" placeholder="Whiteboard title" value="Untitled Whiteboard" maxlength="200" aria-label="Whiteboard title"><div class="workspace-actions"><button class="workspace-action-btn" id="show-chat-btn" title="Show chat" style="display:none;"><svg width="15" height="15" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2"><path d="M21 15a2 2 0 0 1-2 2H7l-4 4V5a2 2 0 0 1 2-2h14a2 2 0 0 1 2 2z"></path></svg></button><button class="workspace-action-btn" id="close-workspace" title="Close workspace"><svg width="15" height="15" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2"><line x1="18" y1="6" x2="6" y2="18"></line><line x1="6" y1="6" x2="18" y2="18"></line></svg></button></div></div>
+          <div id="whiteboard-root" class="whiteboard-root"></div>
         </div>
         <div class="chat-panel" id="chat-panel">
           <div class="chat-messages" id="chat-messages">
@@ -122,6 +94,7 @@
               <div class="welcome-wordmark" hidden>Socra</div>
               <div class="welcome-subtitle" id="welcome-text" hidden></div>
               <div class="welcome-composer">
+                <div class="socra-attachments" id="welcome-attachments" aria-label="Queued attachments"></div>
                 <div class="welcome-composer-wrapper">
                   <textarea class="welcome-composer-input" id="welcome-composer-input" placeholder="Share your thoughts... Socra will guide your reasoning." rows="1"></textarea>
                   <button class="welcome-composer-btn" id="welcome-send-btn" disabled title="Send"><svg width="17" height="17" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"><line x1="12" y1="19" x2="12" y2="5"></line><polyline points="5 12 12 5 19 12"></polyline></svg></button>
@@ -137,6 +110,10 @@
                       <button class="model-option locked" data-model="srm1beta"><span class="model-option-info"><strong>SRM-1-beta</strong> <span class="model-tier">Coming Soon</span></span></button>
                       <button class="model-option locked" data-model="srm1"><span class="model-option-info"><strong>SRM-1</strong> <span class="model-tier">Coming Soon</span></span></button>
                     </div>
+                  </div>
+                  <div class="socra-composer-tools">
+                    <button class="board-button" id="welcome-attach-file" type="button">Attach file</button>
+                    <button class="board-button" id="welcome-whiteboard" type="button">Whiteboard</button>
                   </div>
                 </div>
               </div>
@@ -156,15 +133,23 @@
                 </div>
               </div>
             </div>
+            <div class="socra-composer-tools">
+              <button class="board-button" id="chat-attach-file" type="button">Attach file</button>
+              <div class="socra-composer-tools" id="board-context-tools" hidden>
+                <button class="board-button" id="board-context-selected" type="button" aria-pressed="false">Use selection</button>
+                <button class="board-button" id="board-context-all" type="button" aria-pressed="false">Use whole board</button>
+              </div>
+            </div>
+            <div class="socra-attachments" id="chat-attachments" aria-label="Queued attachments"></div>
             <div class="composer-wrapper">
               <textarea class="composer-input" id="composer-input" placeholder="Share your thoughts... Socra will guide your reasoning." rows="1"></textarea>
               <!-- Document button (standalone): visible in default row layout, hidden in workspace-open -->
-              <button class="composer-btn attach-btn standalone" id="workspace-btn" title="Create workspace document"><svg width="15" height="15" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2"><path d="M14 2H6a2 2 0 0 0-2 2v16a2 2 0 0 0 2 2h12a2 2 0 0 0 2-2V8z"></path><polyline points="14 2 14 8 20 8"></polyline><line x1="12" y1="18" x2="12" y2="12"></line><line x1="9" y1="15" x2="15" y2="15"></line></svg><span>Document</span></button>
+              <button class="composer-btn attach-btn standalone" id="workspace-btn" title="Open whiteboard"><svg width="15" height="15" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2"><path d="M14 2H6a2 2 0 0 0-2 2v16a2 2 0 0 0 2 2h12a2 2 0 0 0 2-2V8z"></path><polyline points="14 2 14 8 20 8"></polyline><line x1="12" y1="18" x2="12" y2="12"></line><line x1="9" y1="15" x2="15" y2="15"></line></svg><span>Whiteboard</span></button>
               <!-- Send button (standalone): visible in default row layout, hidden in workspace-open -->
               <button class="composer-btn send-btn standalone" id="send-btn" disabled title="Send"><svg width="17" height="17" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"><line x1="12" y1="19" x2="12" y2="5"></line><polyline points="5 12 12 5 19 12"></polyline></svg></button>
               <!-- Action row: only visible in workspace-open mode (column layout). Document button (left) + Send button (right). -->
               <div class="composer-action-row">
-                <button class="composer-btn attach-btn" id="workspace-btn-action" title="Create workspace document"><svg width="15" height="15" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2"><path d="M14 2H6a2 2 0 0 0-2 2v16a2 2 0 0 0 2 2h12a2 2 0 0 0 2-2V8z"></path><polyline points="14 2 14 8 20 8"></polyline><line x1="12" y1="18" x2="12" y2="12"></line><line x1="9" y1="15" x2="15" y2="15"></line></svg><span>Document</span></button>
+                <button class="composer-btn attach-btn" id="workspace-btn-action" title="Open whiteboard"><svg width="15" height="15" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2"><path d="M14 2H6a2 2 0 0 0-2 2v16a2 2 0 0 0 2 2h12a2 2 0 0 0 2-2V8z"></path><polyline points="14 2 14 8 20 8"></polyline><line x1="12" y1="18" x2="12" y2="12"></line><line x1="9" y1="15" x2="15" y2="15"></line></svg><span>Whiteboard</span></button>
                 <div class="spacer"></div>
                 <button class="composer-btn send-btn" id="send-btn-action" disabled title="Send"><svg width="17" height="17" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"><line x1="12" y1="19" x2="12" y2="5"></line><polyline points="5 12 12 5 19 12"></polyline></svg></button>
               </div>
@@ -271,15 +256,41 @@
   
   <script src="https://cdn.jsdelivr.net/npm/@supabase/supabase-js@2"></script>
   <script src="https://cdn.jsdelivr.net/npm/marked/marked.min.js"></script>
+  <script src="https://cdn.jsdelivr.net/npm/dompurify@3.4.11/dist/purify.min.js"></script>
   <script src="https://cdn.jsdelivr.net/npm/katex@0.16.9/dist/katex.min.js"></script>
   <!-- highlight.js: syntax highlighting for code blocks -->
   <link rel="stylesheet" id="hljs-theme" href="https://cdn.jsdelivr.net/gh/highlightjs/cdn-release@11.9.0/build/styles/github.min.css">
   <script src="https://cdn.jsdelivr.net/gh/highlightjs/cdn-release@11.9.0/build/highlight.min.js"></script>
   <!-- The workspace editor loads CodeMirror 6 modules at runtime. -->
+  <dialog class="board-dialog" id="board-note-dialog" aria-labelledby="board-note-heading">
+    <header><h2 id="board-note-heading">Edit note</h2><button type="button" data-close aria-label="Close note">×</button></header>
+    <label>Title<input id="board-note-title" maxlength="200"></label>
+          <div class="format-bar">
+            <select class="format-select" id="format-heading"><option value="">Heading</option><option value="1">H1</option><option value="2">H2</option><option value="3">H3</option><option value="4">H4</option><option value="5">H5</option><option value="6">H6</option></select>
+            <div class="format-divider"></div>
+            <button class="format-btn" data-format="bold" title="Bold"><b>B</b></button>
+            <button class="format-btn" data-format="italic" title="Italic"><i>I</i></button>
+            <div class="format-divider"></div>
+            <button class="format-btn" data-format="bullet-list" title="Bullet list">&bull;</button>
+            <button class="format-btn" data-format="numbered-list" title="Numbered list">1.</button>
+            <div class="format-divider"></div>
+            <button class="format-btn" data-format="code-inline" title="Inline code">&lt;/&gt;</button>
+            <button class="format-btn" data-format="code-block" title="Code block">{}</button>
+            <div class="format-divider"></div>
+            <button class="format-btn" data-format="latex-inline" title="Inline LaTeX">$</button>
+            <button class="format-btn" data-format="latex-display" title="Display LaTeX">$$</button>
+          </div>
+    <div id="board-note-editor" class="editor-split"></div>
+    <p id="board-note-error" role="status"></p>
+    <footer><button type="button" data-close>Cancel</button><button type="button" data-save class="board-primary">Save note</button></footer>
+  </dialog>
+  <input type="file" id="socra-file-input" multiple hidden accept="image/png,image/jpeg,image/webp,image/gif,application/pdf,.txt,.md,.csv">
   <script src="/js/supabase-client.js"></script>
   <script src="/js/ai.js"></script>
   <script src="/js/markdown-editor.js"></script>
   <script src="/js/metrics.js"></script>
+  <script src="/js/whiteboard-media.js"></script>
+  <script src="/js/whiteboard.js"></script>
   <script src="/js/app.js"></script>
 </body>
 </html>
