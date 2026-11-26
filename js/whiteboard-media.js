@@ -266,16 +266,17 @@
 
   function normalizeExpression(input) {
     if (typeof input !== 'string' || input.length > 120) return '';
-    const source = input.trim().toLowerCase().replace(/^y\s*=\s*/,'')
+    const source = input.trim().toLowerCase().replace(/^(?:y|[a-wz]\s*\(\s*x\s*\))\s*=\s*/,'')
       .replaceAll('π','pi').replace(/[×·]/g,'*').replaceAll('−','-');
     if (!source || /[^a-z\d.+\-*/^()\s]/.test(source)) return '';
     const parts = source.match(/[a-z]+|(?:\d+\.?\d*|\.\d+)|[+\-*/^()]/g) || [];
     if (parts.join('') !== source.replace(/\s/g,'')) return '';
-    const tokens = parts.flatMap(token => /^[xabcdhk]+$/.test(token) ? [...token] : [token]);
+    const tokens = parts.flatMap(token => /^[a-xz]{2}$/.test(token) && token !== 'pi' ? [...token] : [token]);
+    if (parameterNames(tokens.join(' ')).length > 6) return '';
     let depth = 0;
     let previous = '';
     let expression = '';
-    const value = token => /^(?:\d|\.\d|[xabcdhk]$|pi$|e$)/.test(token);
+    const value = token => /^(?:\d|\.\d|[a-xz]$|pi$|e$)/.test(token);
     const complete = token => token === ')' || value(token);
     for (const token of tokens) {
       const fn = owns(functions,token);
@@ -292,6 +293,10 @@
       previous = token;
     }
     return !depth && complete(previous) && expression.length <= 120 ? expression : '';
+  }
+
+  function parameterNames(expression) {
+    return [...new Set((expression.match(/[a-z]+/g) || []).filter(token => /^[a-wz]$/.test(token) && token !== 'e'))];
   }
 
   function validPlot(plot) {
@@ -326,10 +331,10 @@
     target.setAttribute('role','img');
     target.setAttribute('aria-label','Graph of y = ' + plot.expression);
     node.append(equation,target);
-    const scope = {};
+    const scope = {e:Math.E,pi:Math.PI};
     const sliders = element('div','socra-plot-sliders');
-    for (const [name,{min,max,initial}] of Object.entries(parameters)) {
-      if (!(expression.match(/[a-z]+/g) || []).includes(name)) continue;
+    for (const name of parameterNames(expression)) {
+      const {min,max,initial} = parameters[name] || {min:-5,max:5,initial:1};
       const label = element('label','socra-plot-slider');
       const variable = element('span','socra-plot-variable',name);
       const slider = element('input');

@@ -494,7 +494,7 @@
       expression.placeholder = 'a sin(bx+c)+d';
       expression.spellcheck = false;
       edit.expression = expression;
-      form.append(element('p','board-graph-help','Use a, b, c, d, h or k to add sliders.'));
+      form.append(element('p','board-graph-help','Use letters like a, m or k to add sliders.'));
       const settings = element('details','board-graph-settings');
       settings.append(element('summary','','Axes'));
       const axisFields = element('div','board-graph-axis-fields');

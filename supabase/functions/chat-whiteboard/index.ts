@@ -1,3 +1,4 @@
+import { choosePlot, validatePlot } from './plot.ts';
 import { createClient } from 'npm:@supabase/supabase-js@2.95.3';
 import { SOCRA_SYSTEM_PROMPT } from './prompt.ts';
 
@@ -91,7 +92,7 @@ const turnInstructions = [
   'When referencing a PDF, identify its name and page number when provided. Explain if the needed page or detail was outside the provided excerpts.',
   'Include a plot when the learner asks how a function or its parameters affect a graph, even if they do not ask you to draw it. For other turns include a plot when seeing the function helps illustrate the next reasoning step. A formula by itself does not require a plot.',
   'When useful, include "plot" in the same JSON reply with "title", "expression", "xMin", "xMax", "yMin", "yMax" and optional "xLabel" and "yLabel".',
-  'Use explicit multiplication and x as the independent variable. Use a, b, c, d, h or k for adjustable parameters when changing them teaches something relevant. For vertex form use a*(x-h)^2+k, with a, h and k as sliders and axes wide enough to see the vertex move. Functions: sin, cos, tan, asin, acos, atan, sqrt, abs, exp, log, ln, floor, ceil. Constants: pi and e.',
+  'Use explicit multiplication and x as the independent variable. Keep the parameter names used by the learner. For sliders use single letters other than x, y or e. Use numeric values for parameters that should stay fixed. When discussing a graph, show the equation as y=… or f(x)=… in the reply as well so the learner can match it to the plot. Functions: sin, cos, tan, asin, acos, atan, sqrt, abs, exp, log, ln, floor, ceil. Constants: pi and e.',
   'The supplied board excerpts are sufficient for most turns. Calling a read tool is optional.',
 ].join(' ');
 
@@ -132,27 +133,6 @@ async function provider(messages: Message[], model: string, {permitTools = false
   return data.choices[0].message as Message;
 }
 
-function plotSpec(value: unknown) {
-  const {title,expression,xMin,xMax,yMin,yMax,xLabel,yLabel} = object(value);
-  if (typeof expression !== 'string' || !expression.trim() || !/^[\da-z+\-*/^(). ]{1,120}$/.test(expression) ||
-      (expression.match(/[a-z]+/g) || []).some(word => !/^(x|a|b|c|d|h|k|pi|e|sin|cos|tan|asin|acos|atan|sqrt|abs|exp|log|ln|floor|ceil)$/.test(word)) ||
-      ![xMin,xMax,yMin,yMax].every(n => typeof n === 'number' && Number.isFinite(n) && Math.abs(n) <= 10000) ||
-      Number(xMax)-Number(xMin) < 0.001 || Number(yMax)-Number(yMin) < 0.001) return null;
-  return {title:typeof title === 'string' ? title.slice(0,120) : 'Function plot',expression,xMin,xMax,yMin,yMax,
-    xLabel:typeof xLabel === 'string' ? xLabel.slice(0,40) : 'x',yLabel:typeof yLabel === 'string' ? yLabel.slice(0,40) : 'y'};
-}
-
-// Keep the vertex-form demonstration available if the model leaves out the plot.
-function vertexFormPlot(question: string, previousQuestion: string) {
-  const isVertexForm = (text: string) => /\bvertex[-\s]+form\b/i.test(text) ||
-    /\ba\(x-h\)\^2\+k\b/i.test(text.replace(/\\(?:left|right)\b|[\s{}]/g,'').replaceAll('−','-').replaceAll('*',''));
-  const wantsVisual = /\b(?:graph(?:s|ing|ical)?|gaph|plot(?:s|ting)?|sketch(?:es)?|visual(?:ly|ize)?)\b/i.test(question);
-  if (/\b(?:no|without|don['’]t (?:need|want|show|include)(?: me)?)(?: (?:a|the|any))? (?:graph(?:ing)?|plot(?:ting)?)\b/i.test(question)) return null;
-  const refersBack = /\b(?:each|parameters?|coefficients?|h|k|they|these)\b/i.test(question);
-  if (!wantsVisual || !(isVertexForm(question) || (refersBack && isVertexForm(previousQuestion.slice(-2000))))) return null;
-  return {title:'Vertex form of a parabola',expression:'a*(x-h)^2+k',xMin:-7,xMax:7,yMin:-8,yMax:12,xLabel:'x',yLabel:'y'};
-}
-
 function metricsSpec(value: unknown) {
   const input = object(value);
   const output: Record<string,number|string> = {};
@@ -184,7 +164,7 @@ function decodeReply(raw: unknown) {
   }
   const content = typeof reply.message === 'string' ? reply.message.trim() : clean;
   if (!content) throw new RequestError(502,'The AI model returned an empty reply. Try again.');
-  return {content, metrics:metricsSpec(reply.metrics), plot:plotSpec(reply.plot), sticky:object(reply.sticky),
+  return {content, metrics:metricsSpec(reply.metrics), plot:validatePlot(reply.plot), sticky:object(reply.sticky),
     title:typeof reply.title === 'string' ? reply.title.trim().slice(0,100) : null};
 }
 
@@ -293,7 +273,7 @@ async function handleTurn(client: Client, userId: string, body: Record<string,un
     id:item.id, kind:item.kind, title:item.title || item.kind,
     ...(item.body ? {text:item.body.slice(0,8000),excerpt:item.body.length>8000} : {}),
     ...(item.asset_id ? {attachment:assets.find(asset => asset.id===item.asset_id)?.name} : {}),
-    ...(item.graph ? {plot:plotSpec(item.graph)} : {}),
+    ...(item.graph ? {plot:validatePlot(item.graph)} : {}),
     ...(items.some(row => row.id===item.source_id) ? {from:item.source_id} : {}),
     ...(items.some(row => row.id===item.target_id) ? {to:item.target_id} : {}),
     ...(items.some(row => row.id===item.anchor_id) ? {anchor:item.anchor_id} : {}),
@@ -342,8 +322,8 @@ async function handleTurn(client: Client, userId: string, body: Record<string,un
     answer = await provider(messages,model,{parsePDF});
   }
   const reply = decodeReply(answer.content);
-  const lastQuestion = history.findLast(row=>row.role==='user')?.content || '';
-  const plot = reply.plot ?? vertexFormPlot(turn.data.content,lastQuestion);
+  const recentContext = history.slice(-2).reverse().map(row=>row.content);
+  const plot = choosePlot(reply.plot,turn.data.content,reply.content,recentContext);
   const anchor = items.find(item=>item.kind!=='arrow' && item.id===reply.sticky.item_id);
   const comment = typeof reply.sticky.text === 'string' ? reply.sticky.text.trim() : '';
   const sources: Array<{title:string;itemId?:string;pages?:number[]}> = items.map(item=>({
