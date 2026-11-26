@@ -332,6 +332,7 @@ async function createNewChat(skipPush=false){
   exitDocOnlyMode();
   currentChat=null;
   resetWorkspace();
+  sidebar.classList.remove('mobile-open');
   documentsLink.classList.remove('active');
   chatMessages.replaceChildren(welcomeScreen);
   document.querySelectorAll('.chat-item').forEach(item=>item.classList.remove('active'));
@@ -339,7 +340,7 @@ async function createNewChat(skipPush=false){
   setWelcomeMessage();
   setWelcomeMode(true);
   document.title='Socra';
-  if(skipPush!==true&&location.pathname!=='/app.html')history.pushState({},'','/app.html');
+  if(skipPush!==true&&(location.pathname!=='/app.html'||location.search||location.hash))history.pushState({},'','/app.html');
 }
 
 async function ensureChat(){
@@ -1097,13 +1098,14 @@ function setWelcomeMessage(){
 
 // Toggle between welcome layout (centered wordmark + compact composer) and chat layout (full-width bottom composer)
 function setWelcomeMode(active){
-  if(!chatPanel)return;
+  const leavingFocusedWelcome=document.activeElement===welcomeComposerInput;
+  chatPanel.classList.toggle('welcome-active',active);
   if(active){
-    chatPanel.classList.add('welcome-active');
-    // Auto-focus the welcome composer for quick start
-    if(welcomeComposerInput)setTimeout(()=>{if(chatPanel.classList.contains('welcome-active'))welcomeComposerInput.focus();},50);
-  }else{
-    chatPanel.classList.remove('welcome-active');
+    chatMessages.scrollTop=0;
+    autoResizeComposer();
+    welcomeComposerInput.focus({preventScroll:true});
+  }else if(leavingFocusedWelcome){
+    composerInput.focus({preventScroll:true});
   }
 }
 

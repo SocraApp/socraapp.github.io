@@ -266,17 +266,17 @@
       <button type="button" class="format-btn" data-format="bold" title="Bold (Ctrl+B)" aria-label="Bold"><b>B</b></button>
       <button type="button" class="format-btn" data-format="italic" title="Italic (Ctrl+I)" aria-label="Italic"><i>I</i></button>
       <button type="button" class="format-btn" data-format="latex-inline" title="Inline LaTeX" aria-label="Inline LaTeX">$</button>
-      <details class="board-format-more">
-        <summary>More formatting</summary>
-        <div class="board-format-options">
-          <select class="format-select" aria-label="Heading level"><option value="">Heading</option><option value="1">H1</option><option value="2">H2</option><option value="3">H3</option><option value="4">H4</option><option value="5">H5</option><option value="6">H6</option></select>
-          <button type="button" class="format-btn" data-format="bullet-list" title="Bullet list" aria-label="Bullet list">&bull;</button>
-          <button type="button" class="format-btn" data-format="numbered-list" title="Numbered list" aria-label="Numbered list">1.</button>
-          <button type="button" class="format-btn" data-format="code-inline" title="Inline code" aria-label="Inline code">&lt;/&gt;</button>
-          <button type="button" class="format-btn" data-format="code-block" title="Code block" aria-label="Code block">{}</button>
-          <button type="button" class="format-btn" data-format="latex-display" title="Display LaTeX" aria-label="Display LaTeX">$$</button>
-        </div>
-      </details>
+      <button type="button" class="format-btn board-format-trigger" popovertarget="board-format-options" title="More formatting" aria-label="More formatting">
+        <svg width="16" height="16" viewBox="0 0 16 16" fill="currentColor" aria-hidden="true"><circle cx="3" cy="8" r="1.3"/><circle cx="8" cy="8" r="1.3"/><circle cx="13" cy="8" r="1.3"/></svg>
+      </button>
+      <div id="board-format-options" class="board-format-options" popover aria-label="More formatting options" role="group">
+        <select class="format-select" aria-label="Heading level"><option value="">Heading</option><option value="1">Heading 1</option><option value="2">Heading 2</option><option value="3">Heading 3</option><option value="4">Heading 4</option><option value="5">Heading 5</option><option value="6">Heading 6</option></select>
+        <button type="button" data-format="bullet-list">Bullet list</button>
+        <button type="button" data-format="numbered-list">Numbered list</button>
+        <button type="button" data-format="code-inline">Inline code</button>
+        <button type="button" data-format="code-block">Code block</button>
+        <button type="button" data-format="latex-display">Display math</button>
+      </div>
     </div>
   </template>
   <input type="file" id="socra-file-input" multiple hidden accept="image/png,image/jpeg,image/webp,image/gif,application/pdf,.txt,.md,.csv">

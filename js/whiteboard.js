@@ -390,6 +390,11 @@
       }
       card.addEventListener('keydown',event => {
         if (this.editing !== edit) return;
+        if (event.key === 'Escape' && edit.closeFormatting?.()) {
+          event.preventDefault();
+          event.stopPropagation();
+          return;
+        }
         if (event.key === 'Escape' || (event.key === 'Enter' && (event.ctrlKey || event.metaKey || event.target===title ||
             event.target === edit.expression))) {
           event.stopPropagation();
@@ -422,16 +427,39 @@
       const editor = new MarkdownEditor(host,{content:item.body});
       edit.readMarkdown = () => fallback.isConnected ? fallback.value : editor.getContent();
       edit.dispose = () => editor.destroy();
+      const trigger = toolbar.querySelector('.board-format-trigger');
+      const options = toolbar.querySelector('.board-format-options');
+      const positionOptions = () => {
+        const bounds = trigger.getBoundingClientRect();
+        const left = clamp(bounds.left,8,Math.max(8,window.innerWidth-options.offsetWidth-8));
+        const above = bounds.bottom+5+options.offsetHeight > window.innerHeight-8;
+        options.style.left = left + 'px';
+        options.style.top = Math.max(8,above ? bounds.top-options.offsetHeight-5 : bounds.bottom+5) + 'px';
+      };
+      options.addEventListener('toggle',event => {
+        if (event.newState === 'open') positionOptions();
+      });
+      edit.closeFormatting = () => {
+        if (!options.matches(':popover-open')) return false;
+        options.hidePopover();
+        trigger.focus({preventScroll:true});
+        return true;
+      };
       toolbar.addEventListener('pointerdown',event => {
-        if (event.target.closest('button')) event.preventDefault();
+        if (event.target.closest('button[data-format]')) event.preventDefault();
       });
       toolbar.addEventListener('click',event => {
         const format = event.target.closest('[data-format]')?.dataset.format;
-        if (format) editor.insertFormatting(format);
+        if (!format) return;
+        if (options.matches(':popover-open')) options.hidePopover();
+        editor.insertFormatting(format);
       });
-      const heading = toolbar.querySelector('select');
+      const heading = options.querySelector('select');
       heading.onchange = () => {
-        if (heading.value) editor.insertHeading(Number(heading.value));
+        if (heading.value) {
+          options.hidePopover();
+          editor.insertHeading(Number(heading.value));
+        }
         heading.value = '';
       };
       host.hidden = toolbar.hidden = true;
