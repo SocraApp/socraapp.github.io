@@ -3,9 +3,7 @@
  *
  * Feature list:
  * - Markdown source is the saved document.
- * - Active line/block shows markdown syntax for editing.
- * - Inactive lines hide markdown markers and render headings, lists, bold,
- *   italic, inline code, inline math, display math, code blocks, and Socra
+ * - The markup being edited reveals its syntax while other spans remain formatted.
  */
 (function () {
     'use strict';
@@ -78,10 +76,6 @@
             if (range.empty) return range.from >= from && range.from <= to;
             return range.from <= to && range.to >= from;
         });
-    }
-
-    function wholeLineActive(state, line) {
-        return selectionTouches(state, line.from, line.to);
     }
 
     function findClosingLine(doc, startLine, re) {
@@ -208,7 +202,13 @@
         ranges.push(decoration.range(from, to));
     }
 
-    function addInlinePreview(cm, widgets, ranges, line, text) {
+    function addInlinePreview(cm, widgets, ranges, line, text, state) {
+        const delimiters = (from, to) => {
+            const decoration = selectionTouches(state, from, to)
+                ? cm.Decoration.mark({ class: 'cm-live-marker' })
+                : cm.Decoration.replace({ inclusive: false });
+            addRange(ranges, decoration, from, to);
+        };
         const protectedRanges = [];
         const overlapsProtected = (from, to) => protectedRanges.some((range) => from < range.to && to > range.from);
         const protect = (from, to) => protectedRanges.push({ from, to });
@@ -221,9 +221,13 @@
                 if (end > i + 1) {
                     const from = lineStart + i;
                     const to = lineStart + end + 1;
-                    addRange(ranges, cm.Decoration.replace({ inclusive: false }), from, from + 1);
-                    addRange(ranges, cm.Decoration.mark({ class: 'cm-live-inline-code' }), from + 1, to - 1);
-                    addRange(ranges, cm.Decoration.replace({ inclusive: false }), to - 1, to);
+                    if (selectionTouches(state, from, to)) {
+                        addRange(ranges, cm.Decoration.mark({ class: 'cm-live-inline-code' }), from + 1, to - 1);
+                    } else {
+                        delimiters(from, from + 1);
+                        addRange(ranges, cm.Decoration.mark({ class: 'cm-live-inline-code' }), from + 1, to - 1);
+                        delimiters(to - 1, to);
+                    }
                     protect(from, to);
                     i = end + 1;
                     continue;
@@ -238,7 +242,7 @@
                 if (end < text.length && end > i + 1) {
                     const from = lineStart + i;
                     const to = lineStart + end + 1;
-                    addRange(
+                    if (!selectionTouches(state, from, to)) addRange(
                         ranges,
                         cm.Decoration.replace({
                             widget: new widgets.LatexInlineWidget(text.slice(i + 1, end)),
@@ -261,9 +265,9 @@
             const from = lineStart + match.index;
             const to = from + match[0].length;
             if (overlapsProtected(from, to)) continue;
-            addRange(ranges, cm.Decoration.replace({ inclusive: false }), from, from + 2);
+            delimiters(from, from + 2);
             addRange(ranges, cm.Decoration.mark({ class: 'cm-live-bold' }), from + 2, to - 2);
-            addRange(ranges, cm.Decoration.replace({ inclusive: false }), to - 2, to);
+            delimiters(to - 2, to);
             protect(from, to);
         }
 
@@ -273,9 +277,9 @@
             const from = lineStart + offset;
             const to = from + match[2].length + 2;
             if (overlapsProtected(from, to)) continue;
-            addRange(ranges, cm.Decoration.replace({ inclusive: false }), from, from + 1);
+            delimiters(from, from + 1);
             addRange(ranges, cm.Decoration.mark({ class: 'cm-live-italic' }), from + 1, to - 1);
-            addRange(ranges, cm.Decoration.replace({ inclusive: false }), to - 1, to);
+            delimiters(to - 1, to);
             protect(from, to);
         }
     }
@@ -340,16 +344,14 @@
                 );
             }
 
-            if (wholeLineActive(state, line)) continue;
-
-            if (heading) {
+            if (heading && !selectionTouches(state, line.from, line.from + heading[0].length)) {
                 addRange(ranges, cm.Decoration.replace({ inclusive: false }), line.from, line.from + heading[0].length);
             }
 
             const bullet = text.match(/^(\s*)[-*+]\s+/);
             if (bullet) {
                 const from = line.from + bullet[1].length;
-                addRange(
+                if (!selectionTouches(state, from, line.from + bullet[0].length)) addRange(
                     ranges,
                     cm.Decoration.replace({
                         widget: new widgets.TextWidget('\u2022 ', 'cm-live-list-marker'),
@@ -363,7 +365,7 @@
             const ordered = text.match(/^(\s*)(\d+)[.)]\s+/);
             if (ordered) {
                 const from = line.from + ordered[1].length;
-                addRange(
+                if (!selectionTouches(state, from, line.from + ordered[0].length)) addRange(
                     ranges,
                     cm.Decoration.replace({
                         widget: new widgets.TextWidget(`${ordered[2]}. `, 'cm-live-list-marker'),
@@ -374,7 +376,7 @@
                 );
             }
 
-            addInlinePreview(cm, widgets, ranges, line, text);
+            addInlinePreview(cm, widgets, ranges, line, text, state);
         }
 
         return cm.Decoration.set(ranges, true);
@@ -462,6 +464,24 @@
         });
     }
 
+    function inlineToggle(read, length, from, to, marker) {
+        const size = marker.length;
+        const selected = read(from, to);
+        const matches = (left, right) => read(left, left + size) === marker &&
+            read(right - size, right) === marker &&
+            (size === 2 || (left === 0 || read(left - 1, left) !== '*') &&
+                (right === length || read(right, right + 1) !== '*') &&
+                (right - left === 2 || read(left + 1, left + 2) !== '*' && read(right - 2, right - 1) !== '*'));
+        if (selected.length > size * 2 && matches(from, to)) {
+            const value = selected.slice(size, -size);
+            return {from,to,insert:value,anchor:from,head:from + value.length};
+        }
+        if (from >= size && to + size <= length && matches(from - size, to + size)) {
+            return {from:from - size,to:to + size,insert:selected,anchor:from - size,head:to - size};
+        }
+        return {from,to,insert:marker + selected + marker,anchor:from + size,head:to + size};
+    }
+
     class MarkdownEditor {
         constructor(host, options = {}) {
             this.rawMarkdown = options.content || '';
@@ -501,7 +521,11 @@
                     cm.syntaxHighlighting(cm.defaultHighlightStyle, { fallback: true }),
                     cm.markdown({ codeLanguages: cm.languages }),
                     listContinuation(cm),
-                    cm.keymap.of([...cm.defaultKeymap, ...cm.historyKeymap, cm.indentWithTab]),
+                    cm.keymap.of([
+                        { key: 'Mod-b', run: () => this._toggleInline('**') },
+                        { key: 'Mod-i', run: () => this._toggleInline('*') },
+                        ...cm.defaultKeymap, ...cm.historyKeymap, cm.indentWithTab,
+                    ]),
                     cm.EditorView.lineWrapping,
                     socraTheme(cm),
                     livePreviewExtension(cm),
@@ -544,6 +568,28 @@
                 };
             });
             view.dispatch(view.state.update(changes, { scrollIntoView: true, userEvent: 'input' }));
+        }
+
+        static toggleTextarea(input, marker) {
+            const {value,selectionStart,selectionEnd} = input;
+            const change = inlineToggle((start,end) => value.slice(start,end),value.length,selectionStart,selectionEnd,marker);
+            input.setRangeText(change.insert,change.from,change.to,'preserve');
+            input.setSelectionRange(change.anchor,change.head);
+            input.dispatchEvent(new Event('input',{bubbles:true}));
+        }
+
+        _toggleInline(marker) {
+            const view = this._focusEditor();
+            if (!view) return false;
+            const update = view.state.changeByRange(({from,to}) => {
+                const result = inlineToggle((start,end) => view.state.doc.sliceString(start,end),view.state.doc.length,from,to,marker);
+                return {
+                    changes:{from:result.from,to:result.to,insert:result.insert},
+                    range:this.cm.EditorSelection.range(result.anchor,result.head)
+                };
+            });
+            view.dispatch({...update,scrollIntoView:true,userEvent:'input'});
+            return true;
         }
 
         _wrapBlock(open, close) {
@@ -595,10 +641,10 @@
             this.ready.then(() => {
                 switch (format) {
                     case 'bold':
-                        this._wrapSelection('**', '**');
+                        this._toggleInline('**');
                         break;
                     case 'italic':
-                        this._wrapSelection('*', '*');
+                        this._toggleInline('*');
                         break;
                     case 'code-inline':
                         this._wrapSelection('`', '`');

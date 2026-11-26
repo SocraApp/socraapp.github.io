@@ -411,7 +411,13 @@
       const fallback = element('textarea','board-inline-text');
       fallback.value = item.body;
       fallback.setAttribute('aria-label',labels[item.kind] + ' Markdown');
-      fallback.placeholder = 'Type Markdown or LaTeX…';
+      fallback.placeholder = 'Write a note…';
+      fallback.addEventListener('keydown',event => {
+        const marker = {b:'**',i:'*'}[event.key.toLowerCase()];
+        if (!marker || !(event.ctrlKey || event.metaKey) || event.altKey || event.shiftKey) return;
+        event.preventDefault();
+        MarkdownEditor.toggleTextarea(fallback,marker);
+      });
       form.append(toolbar,host,fallback);
       const editor = new MarkdownEditor(host,{content:item.body});
       edit.readMarkdown = () => fallback.isConnected ? fallback.value : editor.getContent();
@@ -584,9 +590,22 @@
       if (item.assistant) card.classList.add('board-assistant');
       card.dataset.itemId = item.id;
       const header = element('div','board-card-head');
-      const grip = button(item.title || labels[item.kind], event => {
+      const grip = button('', event => {
         if (!event.detail) this.select(item.id,expandSelection(event) || this.multi);
       }, 'board-card-grip');
+      const gripDots = svg('svg');
+      gripDots.setAttribute('viewBox','0 0 12 16');
+      gripDots.setAttribute('aria-hidden','true');
+      gripDots.classList.add('board-grip-dots');
+      for (const x of [4,8]) for (const y of [4,8,12]) {
+        const dot = svg('circle');
+        dot.setAttribute('cx',x);
+        dot.setAttribute('cy',y);
+        dot.setAttribute('r',1.2);
+        gripDots.append(dot);
+      }
+      grip.append(gripDots,element('span','board-card-title',item.title || labels[item.kind]));
+      grip.title = 'Drag to move';
       grip.setAttribute('aria-label',(item.title || labels[item.kind]) + ', ' + labels[item.kind]);
       grip.addEventListener('pointerdown',event => this.move(event,item));
       grip.addEventListener('dblclick',() => {
@@ -746,7 +765,7 @@
         target.removeEventListener('pointerup',end);
         target.removeEventListener('pointercancel',end);
         target.removeEventListener('lostpointercapture',end);
-        onEnd(next.type !== 'pointerup');
+        onEnd(next.type !== 'pointerup',next);
       };
       target.addEventListener('pointermove',move);
       target.addEventListener('pointerup',end);
@@ -789,21 +808,55 @@
       if (!this.selected.has(item.id) || resize) this.select(item.id);
       if (!resize) event.currentTarget.focus({preventScroll:true});
       const moving = resize ? [item] : this.movableSelection();
-      let changes = new Map();
+      if (!moving.length) return;
+      const elements = new Map(moving.map(row => [row.id,this.nodes.get(row.id)]));
+      const wires = [...this.wires.querySelectorAll('line')];
+      const minX = Math.min(...moving.map(row=>row.x));
+      const minY = Math.min(...moving.map(row=>row.y));
+      const maxX = Math.max(...moving.map(row=>row.x+row.width));
+      const maxY = Math.max(...moving.map(row=>row.y+row.height));
       const scale = this.camera.scale;
-      this.track(event,next => {
-        const dx = Math.round((next.clientX-event.clientX)/scale);
-        const dy = Math.round((next.clientY-event.clientY)/scale);
+      let changes = new Map();
+      let frame = 0;
+      let moved = false;
+      let pending = event;
+      const renderMove = () => {
+        frame = 0;
+        if (!moved && Math.hypot(pending.clientX-event.clientX,pending.clientY-event.clientY)<3) return;
+        let dx = Math.round((pending.clientX-event.clientX)/scale);
+        let dy = Math.round((pending.clientY-event.clientY)/scale);
+        if (!resize) {
+          dx = clamp(dx,-minX,canvasWidth-maxX);
+          dy = clamp(dy,-minY,canvasHeight-maxY);
+        }
+        if (!moved && !resize) for (const node of elements.values()) node.classList.add('is-dragging');
+        moved = true;
         changes = new Map(moving.map(row => [row.id,this.shift(row,dx,dy,resize)]));
-        for (const [id,row] of changes) this.styleCard(this.nodes.get(id),row);
-        for (const wire of this.wires.querySelectorAll('line')) this.positionWire(wire,changes);
-      }, cancelled => {
+        for (const [id,row] of changes) {
+          const node = elements.get(id);
+          if (resize) {
+            node.style.width = row.width + 'px';
+            node.style.height = row.height + 'px';
+          } else node.style.transform = 'translate3d(' + dx + 'px,' + dy + 'px,0)';
+        }
+        for (const wire of wires) this.positionWire(wire,changes);
+      };
+      this.track(event,next => {
+        pending = next;
+        if (!frame) frame = requestAnimationFrame(renderMove);
+      }, (cancelled,next) => {
+        cancelAnimationFrame(frame);
         if (cancelled) { this.draw(); return; }
+        pending = next;
+        renderMove();
         const changed = [...changes.values()].filter(row => {
           const old = this.items.get(row.id);
           return row.x !== old.x || row.y !== old.y || row.width !== old.width || row.height !== old.height;
         });
-        if (changed.length) this.commit(changed);
+        if (changed.length) {
+          const generation = this.generation;
+          this.commit(changed).then(saved => { if (!saved && generation === this.generation) this.draw(); });
+        } else if (moved) this.draw();
         else if (!resize) this.select(item.id);
       });
     }

@@ -114,7 +114,7 @@ You MUST respond with a single valid JSON object and NOTHING else. No prose befo
 
 DO NOT output the message as plain text first and then repeat it in the JSON. The message goes ONLY inside the JSON "message" field.
 
-The JSON object must have this exact structure:
+The JSON object must contain these fields. Additional turn instructions may allow optional fields in the same object.
 
 {
   "message": "Your Socratic response here (Markdown formatted, with LaTeX for math)",

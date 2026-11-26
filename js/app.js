@@ -307,11 +307,11 @@ async function deleteChat(chatId){
   }catch{showToast('Could not delete the chat. Try again.',true);}
 }
 
-function resetComposer(){
+function resetComposer({keepText=false}={}){
   for(const entry of queued)if(entry.url)URL.revokeObjectURL(entry.url);
   queued=[];
   scopeMode='off';
-  composerInput.value=welcomeComposerInput.value='';
+  if(!keepText)composerInput.value=welcomeComposerInput.value='';
   renderQueued();
   syncBoardContext();
   autoResizeComposer();
@@ -403,15 +403,17 @@ async function openChat(chatId,skipPush=false,{showBoard=true,boardOnly=false}={
 async function readChatMessages(chatId){
   const messages=[];
   for(let start=0;;start+=250){
-    const {data,error}=await sb.from('messages').select('*').eq('chat_id',chatId).order('created_at').order('id').range(start,start+249);
+    const {data,error}=await sb.from('messages').select('*,sticky_placements:whiteboard_items!whiteboard_items_chat_id_reply_id_fkey(id,deleted)')
+      .eq('chat_id',chatId).order('created_at').order('id').range(start,start+249);
     if(error)throw error;
     messages.push(...data);
     if(data.length<250)return messages;
   }
 }
 
-async function sendMessage(value){
-  const content=value.trim();
+async function sendMessage(input){
+  const draft=input.value;
+  const content=draft.trim();
   if(isSending||opening||(!content&&!queued.length))return;
   const editRoute=navigation;
   if(board.editing&&(!await board.finishEdit()||editRoute!==navigation||isSending))return;
@@ -436,10 +438,17 @@ async function sendMessage(value){
     if(error)throw new Error('Could not save your message. Try again.');
     userMessage=data;
     if(route===navigation){
-      resetComposer();
+      const focusChat=welcomeScreen.contains(document.activeElement);
+      if(input===welcomeComposerInput){
+        if(!composerInput.value||composerInput.value===draft)composerInput.value=input.value===draft?'':input.value;
+        input.value='';
+      }else if(input.value===draft)input.value='';
+      resetComposer({keepText:true});
       welcomeScreen.remove();
       $('socra-chat-start')?.remove();
       setWelcomeMode(false);
+      autoResizeComposer();
+      if(focusChat)composerInput.focus({preventScroll:true});
       renderMessage('user',content,{...data,files:files.map(entry=>entry.asset)});
       pending=showLoadingIndicator();
     }
@@ -460,11 +469,7 @@ async function sendMessage(value){
 
 async function completeTurn(chat,turnId,scope,route){
   const response=await aiClient.sendTurn(chat.id,turnId,scope);
-  if(route===navigation&&!$('message-'+response.id)){
-    renderMessage('assistant',response.content,response);
-    if(response.commentPlaced&&workspaceDoc?.chat_id===chat.id)await board.refresh();
-    if(response.commentUnavailable)showToast('Socra could not place the comment because its card is unavailable.',true);
-  }
+  if(route===navigation&&!$('message-'+response.id))renderMessage('assistant',response.content,response);
   if(response.metrics&&!response.replayed)await metricsManager.saveMetrics(response.metrics,chat.id);
   if(response.title&&chat.title==='New Conversation'){
     const {error}=await sb.from('chats').update({title:response.title}).eq('id',chat.id);
@@ -754,7 +759,9 @@ function getBoardContext(){
 function syncBoardContext(){
   $('board-context-tools').hidden=!workspaceDoc;
   const count=board?.selected.size||0;
-  if(!count&&scopeMode==='selected')scopeMode='off';
+  const hasItems=!!board?.active().length;
+  if((!count&&scopeMode==='selected')||(!hasItems&&scopeMode==='all'))scopeMode='off';
+  $('board-context-all').disabled=!hasItems||!!board?.loading;
   $('board-context-selected').textContent=count?'Use selection ('+count+')':'Use selection';
   $('board-context-selected').disabled=!count;
   $('board-context-selected').setAttribute('aria-pressed',String(scopeMode==='selected'));
@@ -799,6 +806,8 @@ function renderMessageExtras(node,record){
     }});
     extras.append(plot,button('Pin graph to board',()=>pin(()=>board.addPlot(record.plot)),'board-button'));
   }
+  const suggestion = renderStickySuggestion(record);
+  if(suggestion)extras.append(suggestion);
   if(Array.isArray(record.board_sources)&&record.board_sources.length){
     const panel=element('details','socra-source-list');
     const chips=element('div');
@@ -815,6 +824,60 @@ function renderMessageExtras(node,record){
     extras.append(panel);
   }
   if(extras.childElementCount)node.append(extras);
+}
+
+function renderStickySuggestion(record){
+  const suggestion=record.sticky_suggestion;
+  const source=record.board_sources?.find?.(entry=>entry?.itemId===suggestion?.anchorId);
+  if(!source||typeof suggestion?.text!=='string'||!suggestion.text.trim()||!record.id)return null;
+  const {element,button}=SocraBoardUI;
+  const card=element('section','socra-sticky-suggestion');
+  const title=element('strong','','Suggested sticky');
+  const target=element('span','socra-sticky-target','For '+source.title);
+  const preview=element('div','socra-sticky-preview');
+  preview.innerHTML=markdownHtml(suggestion.text);
+  const status=element('span','socra-sticky-status');
+  status.setAttribute('role','status');
+  const existing=record.sticky_placements?.[0];
+  let placedId=existing&&!existing.deleted?existing.id:null;
+  let dismissed=!!existing?.deleted;
+  const action=button(placedId?'Show sticky':'Place sticky',async()=>{
+    const route=navigation;
+    if(board.editing&&!await board.finishEdit()||route!==navigation)return;
+    action.disabled=true;
+    status.textContent='';
+    try{
+      if(!placedId){
+        const {data,error}=await sb.rpc('socra_place_sticky',{p_reply:record.id});
+        if(error)throw error;
+        if(route!==navigation)return;
+        if(data?.status==='dismissed'){
+          dismissed=true;
+          status.textContent='Sticky dismissed.';
+          return;
+        }
+        if(data?.status!=='placed'||!data.id){
+          status.textContent='The shared card is no longer available.';
+          return;
+        }
+        placedId=data.id;
+        action.textContent='Show sticky';
+      }
+      openWorkspacePanel();
+      if(!board.active().some(item=>item.id===placedId))await board.refresh();
+      if(route!==navigation)return;
+      if(!board.focusItem(placedId)){
+        dismissed=true;
+        status.textContent='Sticky is no longer on the board.';
+      }
+    }catch{
+      if(route===navigation)status.textContent='Could not place the sticky. Try again.';
+    }finally{action.disabled=dismissed;}
+  },'board-button');
+  if(dismissed)status.textContent='Sticky dismissed.';
+  action.hidden=dismissed;
+  card.append(title,target,preview,action,status);
+  return card;
 }
 
 let fileBoardId;
@@ -943,14 +1006,14 @@ function setupEvents(){
   searchToggle.addEventListener('click',openSpotlight);
   setupSpotlight();
   newChatBtn.addEventListener('click',createNewChat);
-  sendBtn.addEventListener('click',()=>sendMessage(composerInput.value));
-  if(sendBtnAction)sendBtnAction.addEventListener('click',()=>sendMessage(composerInput.value));
-  composerInput.addEventListener('keydown',e=>{if(e.key==='Enter'&&!e.shiftKey&&!e.isComposing){e.preventDefault();sendMessage(composerInput.value);}});
+  sendBtn.addEventListener('click',()=>sendMessage(composerInput));
+  if(sendBtnAction)sendBtnAction.addEventListener('click',()=>sendMessage(composerInput));
+  composerInput.addEventListener('keydown',e=>{if(e.key==='Enter'&&!e.shiftKey&&!e.isComposing){e.preventDefault();sendMessage(composerInput);}});
   composerInput.addEventListener('input',()=>{autoResizeComposer();syncSendButtons();});
   // Welcome composer — same behavior, sends first message and switches to chat layout
-  if(welcomeSendBtn)welcomeSendBtn.addEventListener('click',()=>sendMessage(welcomeComposerInput.value));
+  if(welcomeSendBtn)welcomeSendBtn.addEventListener('click',()=>sendMessage(welcomeComposerInput));
   if(welcomeComposerInput){
-    welcomeComposerInput.addEventListener('keydown',e=>{if(e.key==='Enter'&&!e.shiftKey&&!e.isComposing){e.preventDefault();sendMessage(welcomeComposerInput.value);}});
+    welcomeComposerInput.addEventListener('keydown',e=>{if(e.key==='Enter'&&!e.shiftKey&&!e.isComposing){e.preventDefault();sendMessage(welcomeComposerInput);}});
     welcomeComposerInput.addEventListener('input',()=>{autoResizeComposer();syncSendButtons();});
   }
   workspaceBtn.addEventListener('click',createWhiteboard);
@@ -1045,8 +1108,9 @@ function setWelcomeMode(active){
 }
 
 function autoResizeComposer(){
+  if(CSS.supports('field-sizing: content'))return;
   const resize=el=>{
-    if(!el)return;
+    if(!el?.getClientRects().length)return;
     // Reset height so scrollHeight reflects the natural content height
     el.style.height='auto';
     // Clamp to [32, 120]. 32px matches the send button height so they sit

@@ -70,6 +70,7 @@
   width: 3200px;
   height: 2200px;
   transform-origin: 0 0;
+  contain: paint;
   pointer-events: none;
   outline: var(--board-edge, 2px) solid color-mix(in srgb,var(--ink) 44%,var(--surface-1));
   background: var(--canvas) radial-gradient(circle, var(--board-grid-ink) 1.15px, transparent 1.7px) 0 0 / 24px 24px;
@@ -118,7 +119,6 @@
 .board-card-body > :first-child { margin-top: 0; }
 .board-card-body > :last-child { margin-bottom: 0; }
 .board-card-body .board-button { margin-top: 4px; }
-.board-card-body p { white-space: pre-wrap; }
 .board-card-empty { color: var(--ink-muted); }
 .board-kind-sticky { background: color-mix(in srgb, #e8ae3a 21%, var(--canvas)); }
 .board-kind-sticky.board-assistant { background: color-mix(in srgb, #3ca884 18%, var(--canvas)); }
@@ -309,6 +309,66 @@
 .socra-plot-slider output { text-align: right; font-variant-numeric: tabular-nums; }
 .socra-plot-variable { font-style: italic; }
 .socra-message-extras > .socra-plot { max-width: 560px; }
+
+.composer-area { flex-shrink: 0; }
+.composer-input, .welcome-composer-input {
+  min-inline-size: 0;
+  caret-color: var(--ink);
+  -webkit-text-fill-color: currentColor;
+}
+@supports (field-sizing: content) {
+  .composer-input, .welcome-composer-input {
+    field-sizing: content;
+    overflow-y: auto;
+  }
+}
+
+.board-card-grip { display: flex; align-items: center; gap: 5px; }
+.board-grip-dots { width: 12px; height: 16px; flex: none; fill: currentColor; opacity: .72; }
+.board-card-title { min-width: 0; overflow: hidden; text-overflow: ellipsis; white-space: nowrap; }
+.board-card.is-dragging { will-change: transform; }
+
+.board-card-body.message-bubble p { margin: 0 0 .45em; white-space: normal; }
+.board-card-body.message-bubble p:last-child { margin-bottom: 0; }
+.board-card-body.message-bubble :is(h1,h2,h3,h4,h5,h6) {
+  margin: .55em 0 .3em;
+  padding: 0;
+  border: 0;
+  line-height: 1.25;
+}
+.board-card-body.message-bubble h1 { font-size: 1.25em; }
+.board-card-body.message-bubble h2 { font-size: 1.14em; }
+.board-card-body.message-bubble > :first-child { margin-top: 0; }
+.board-card-body.message-bubble .katex-display { margin: .45em 0; }
+.cm-live-marker { color: var(--ink-muted); }
+.board-inline-form .format-bar { flex-wrap: wrap; align-items: flex-start; }
+.board-format-more { flex-basis: 100%; min-width: 0; padding: 1px 0; }
+.board-format-more summary {
+  width: fit-content;
+  cursor: pointer;
+  color: var(--ink-muted);
+  font-size: 11px;
+  padding: 2px 4px;
+}
+.board-format-options { display: flex; flex-wrap: wrap; align-items: center; gap: 2px; margin-top: 3px; }
+
+.socra-sticky-suggestion {
+  display: grid;
+  gap: 6px;
+  width: 100%;
+  max-width: 560px;
+  padding: 9px 11px;
+  border: 1px solid color-mix(in srgb, var(--ink) 15%, transparent);
+  border-left: 3px solid #b98932;
+  border-radius: 6px;
+  background: var(--surface-1);
+  color: var(--ink);
+  font-size: 13px;
+}
+.socra-sticky-target, .socra-sticky-status { color: var(--ink-muted); font-size: 12px; }
+.socra-sticky-preview { overflow-wrap: anywhere; }
+.socra-sticky-suggestion .board-button { justify-self: start; }
+.socra-sticky-suggestion [hidden], .socra-sticky-status:empty { display: none; }
 
 @container whiteboard (max-width: 890px) {
   .board-tools-add .board-tool-label { display: none; }
