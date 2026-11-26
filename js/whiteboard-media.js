@@ -258,7 +258,8 @@
   };
   const parameters = {
     a:{min:-5,max:5,initial:1}, b:{min:-5,max:5,initial:1},
-    c:{min:-6.3,max:6.3,initial:0}, d:{min:-5,max:5,initial:0}
+    c:{min:-6.3,max:6.3,initial:0}, d:{min:-5,max:5,initial:0},
+    h:{min:-5,max:5,initial:0}, k:{min:-5,max:5,initial:0}
   };
   const defaults = {xMin:-6.3,xMax:6.3,yMin:-5,yMax:5,xLabel:'x',yLabel:'y'};
   const owns = (object,key) => Object.hasOwn(object,key);
@@ -270,11 +271,11 @@
     if (!source || /[^a-z\d.+\-*/^()\s]/.test(source)) return '';
     const parts = source.match(/[a-z]+|(?:\d+\.?\d*|\.\d+)|[+\-*/^()]/g) || [];
     if (parts.join('') !== source.replace(/\s/g,'')) return '';
-    const tokens = parts.flatMap(token => /^[xabcd]+$/.test(token) ? [...token] : [token]);
+    const tokens = parts.flatMap(token => /^[xabcdhk]+$/.test(token) ? [...token] : [token]);
     let depth = 0;
     let previous = '';
     let expression = '';
-    const value = token => /^(?:\d|\.\d|[xabcd]$|pi$|e$)/.test(token);
+    const value = token => /^(?:\d|\.\d|[xabcdhk]$|pi$|e$)/.test(token);
     const complete = token => token === ')' || value(token);
     for (const token of tokens) {
       const fn = owns(functions,token);
