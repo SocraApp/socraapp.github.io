@@ -1,4 +1,5 @@
 .whiteboard-root {
+  container: whiteboard / inline-size;
   --board-line: color-mix(in srgb, var(--ink) 17%, transparent);
   --board-grid-ink: color-mix(in srgb, var(--ink) 18%, transparent);
   display: flex;
@@ -38,7 +39,6 @@
   text-decoration: none;
   white-space: nowrap;
 }
-select.board-button { display: inline-block; padding-right: 5px; }
 .board-button:hover, .board-dialog button:hover, .socra-file-chip:hover, .board-card-action:hover { background: var(--surface-2); }
 .board-button[aria-pressed="true"], .board-dialog .board-primary {
   background: color-mix(in srgb, var(--primary) 17%, var(--canvas));
@@ -58,16 +58,22 @@ select.board-button { display: inline-block; padding-right: 5px; }
   flex: 1;
   overflow: clip;
   isolation: isolate;
-  background-color: var(--surface-1);
-  background-image: radial-gradient(circle, var(--board-grid-ink) 0.9px, transparent 1.25px);
-  background-size: var(--board-grid, 24px) var(--board-grid, 24px);
-  background-position: var(--board-offset, 0 0);
+  background-color: var(--surface-2);
   cursor: grab;
 }
 .board-viewport:active, .board-card-grip:active { cursor: grabbing; }
 .board-viewport:focus-visible { outline-offset: -3px; }
 .board-pan-surface { position: absolute; inset: 0; touch-action: none; }
-.board-stage { position: absolute; inset: 0 auto auto 0; width: 3200px; height: 2200px; transform-origin: 0 0; pointer-events: none; }
+.board-stage {
+  position: absolute;
+  inset: 0 auto auto 0;
+  width: 3200px;
+  height: 2200px;
+  transform-origin: 0 0;
+  pointer-events: none;
+  outline: var(--board-edge, 2px) solid color-mix(in srgb,var(--ink) 44%,var(--surface-1));
+  background: var(--canvas) radial-gradient(circle, var(--board-grid-ink) 1.15px, transparent 1.7px) 0 0 / 24px 24px;
+}
 .board-wires { position: absolute; inset: 0; width: 100%; height: 100%; pointer-events: none; z-index: 1; }
 .board-arrow-wire { stroke: var(--ink-muted); stroke-width: 3; pointer-events: stroke; cursor: pointer; }
 .board-arrow-wire.is-selected, .board-arrow-wire:focus { stroke: var(--ink); stroke-width: 6; }
@@ -81,7 +87,7 @@ select.board-button { display: inline-block; padding-right: 5px; }
   gap: 3px;
   padding: 10px 14px;
   color: var(--ink-muted);
-  background: var(--surface-1);
+  background: var(--canvas);
   pointer-events: none;
   text-align: center;
   font-size: 13px;
@@ -115,7 +121,7 @@ select.board-button { display: inline-block; padding-right: 5px; }
 .board-card-body p { white-space: pre-wrap; }
 .board-card-empty { color: var(--ink-muted); }
 .board-kind-sticky { background: color-mix(in srgb, #e8ae3a 21%, var(--canvas)); }
-.board-kind-sticky:has(.board-card-body .board-button) { background: color-mix(in srgb, #3ca884 18%, var(--canvas)); }
+.board-kind-sticky.board-assistant { background: color-mix(in srgb, #3ca884 18%, var(--canvas)); }
 .board-kind-frame { background: color-mix(in srgb, var(--primary) 5%, transparent); border: 2px dashed var(--board-line); box-shadow: none; z-index: 0; pointer-events: none; }
 .board-kind-frame.is-selected, .board-kind-frame:focus-within { z-index: 0; }
 .board-kind-frame .board-card-head, .board-kind-frame .board-resize { pointer-events: auto; }
@@ -154,20 +160,9 @@ select.board-button { display: inline-block; padding-right: 5px; }
   width: 100%; padding: 6px 8px; border: 1px solid color-mix(in srgb, var(--ink) 24%, transparent);
   border-radius: 6px; background: var(--surface-1); color: var(--ink); font: inherit;
 }
-.board-dialog .format-bar[hidden] { display: none; }
-.board-dialog .format-bar { padding: 4px 0; }
-.board-dialog .format-bar button { min-width: 32px; }
-.board-dialog .editor-split {
-  display: block; min-height: 180px; height: min(42dvh, 380px); overflow: auto;
-  border: 1px solid color-mix(in srgb, var(--ink) 17%, transparent);
-}
-.board-note-fallback { height: 100%; resize: none; }
-#board-note-error, .board-field-status { color: var(--ink-muted); font-size: 13px; }
 .board-media-content { max-height: 68dvh; overflow: auto; text-align: center; }
 .board-media-content > img, .board-pdf-page { max-width: 100%; height: auto; vertical-align: top; }
 .board-media-content pre { white-space: pre-wrap; text-align: left; font-size: 13px; overflow-wrap: anywhere; }
-.board-field-dialog { max-width: 460px; }
-.board-field-dialog textarea { min-height: 100px; resize: vertical; }
 
 .socra-composer-tools, .socra-attachments, .socra-message-extras {
   display: flex; flex-wrap: wrap; gap: 6px; align-items: center; min-width: 0;
@@ -192,9 +187,137 @@ select.board-button { display: inline-block; padding-right: 5px; }
 .socra-plot-target { overflow: auto; color: var(--ink); }
 .socra-plot-target svg { display: block; }
 .socra-plot-target .tick text { fill: currentColor; }
-.board-dialog .socra-plot-slider { display: flex; gap: 8px; align-items: center; }
 .board-readiness { color: var(--ink-muted); font-size: 12px; }
 .documents-grid button.document-card { text-align: left; width: 100%; font: inherit; }
+
+.board-tools-add, .board-tools-history, .board-tools-selection {
+  display: flex;
+  flex-wrap: wrap;
+  align-items: center;
+  gap: 4px;
+}
+.board-tools-selection { margin-left: auto; }
+.board-tools-history { border-left: 1px solid var(--board-line); padding-left: 5px; }
+.board-button:has(svg) { gap: 5px; min-width: 32px; padding-inline: 7px; }
+.board-button svg {
+  width: 16px;
+  height: 16px;
+  fill: none;
+  stroke: currentColor;
+  stroke-width: 1.65;
+  stroke-linecap: round;
+  stroke-linejoin: round;
+  flex: none;
+}
+.board-button.board-primary { background: var(--primary-10); border-color: var(--primary); }
+
+.board-arrow-hint {
+  position: absolute;
+  z-index: 6;
+  top: 10px;
+  left: 50%;
+  translate: -50% 0;
+  width: max-content;
+  max-width: calc(100% - 24px);
+  display: flex;
+  align-items: center;
+  gap: 12px;
+  padding: 5px 7px 5px 11px;
+  background: var(--canvas);
+  border: 1px solid var(--primary);
+  border-radius: 8px;
+  box-shadow: var(--shadow-elevated);
+  color: var(--ink);
+  font-size: 13px;
+}
+.board-arrow-hint[hidden] { display: none; }
+.board-viewport.is-connecting,
+.board-viewport.is-connecting .board-card :is(.board-card-grip, .board-card-body, .board-card-body *) {
+  cursor: crosshair;
+}
+.board-viewport.is-connecting .board-card:hover, .board-card.is-arrow-origin {
+  outline: 2px dashed var(--primary);
+  outline-offset: 3px;
+}
+.board-card.is-arrow-origin { outline-style: solid; }
+
+.board-card.is-editing { z-index: 5; border-color: var(--primary); }
+.board-card.board-kind-frame.is-editing { z-index: 1; }
+.board-card.is-editing .board-card-body { display: block; cursor: auto; }
+.board-card.is-editing .board-resize { visibility: hidden; }
+.board-writable { cursor: text; }
+.board-writable:focus-visible { outline-offset: -3px; }
+.board-card .board-card-action { padding: 3px; min-width: 25px; min-height: 25px; }
+.board-card-action svg { width: 13px; height: 13px; }
+.board-inline-title, .board-inline-form input:not([type="range"]), .board-inline-text {
+  min-width: 0;
+  width: 100%;
+  padding: 5px 7px;
+  border: 1px solid var(--board-line);
+  border-radius: 4px;
+  background: var(--canvas);
+  color: var(--ink);
+  font: inherit;
+}
+.board-inline-title { flex: 1; font-size: 13px; font-weight: 650; }
+.board-card-head .board-primary { min-height: 28px; }
+.board-inline-form { display: grid; min-width: 0; gap: 7px; }
+.board-inline-form .format-bar {
+  gap: 2px;
+  padding: 2px 0;
+  background: transparent;
+}
+.board-inline-form .format-bar[hidden], .board-inline-code[hidden] { display: none; }
+.board-inline-form .format-btn { min-width: 23px; min-height: 26px; }
+.board-inline-form .format-divider { display: none; }
+.board-inline-form .format-select { min-height: 26px; }
+.board-inline-code .live-editor, .board-inline-code .live-editor-wrapper {
+  min-height: 64px;
+  max-height: none;
+  height: auto;
+  overflow: visible;
+  background: transparent;
+}
+.board-inline-code .cm-editor, .board-inline-code .cm-editor .cm-scroller {
+  height: auto;
+  background: transparent;
+}
+.board-inline-code .cm-editor .cm-content { padding: 5px; min-height: 62px; }
+.board-inline-text { resize: vertical; min-height: 72px; }
+.board-inline-status:empty { display: none; }
+.board-inline-status, .board-graph-help { font-size: 12px; color: var(--ink-muted); }
+.board-graph-field { display: grid; gap: 3px; font-size: 12px; }
+.board-graph-settings { font-size: 12px; }
+.board-graph-settings summary { cursor: pointer; }
+.board-graph-axis-fields { display: grid; grid-template-columns: repeat(3,minmax(0,1fr)); gap: 6px; padding-top: 6px; }
+.board-graph-preview { min-width: 0; }
+
+.socra-plot-equation { overflow: auto; padding: 3px 1px; font-size: 15px; }
+.socra-plot-target { min-height: 125px; background: var(--surface-1); border: 1px solid color-mix(in srgb,var(--ink) 12%,transparent); border-radius: 5px; }
+.socra-plot-target .axis path, .socra-plot-target .axis .tick line { stroke: currentColor; }
+.socra-plot-target .grid .tick line { opacity: .2; }
+.socra-plot-target .graph .line { stroke: light-dark(#1268a7,#75bbf3); stroke-width: 2px; }
+.socra-plot-sliders { display: grid; grid-template-columns: repeat(2,minmax(0,1fr)); gap: 5px 12px; }
+.socra-plot-slider {
+  display: grid;
+  grid-template-columns: 12px minmax(0,1fr) 29px;
+  gap: 4px;
+  align-items: center;
+  font-size: 12px;
+}
+.socra-plot-slider input { width: 100%; min-width: 0; accent-color: var(--primary); }
+.socra-plot-slider output { text-align: right; font-variant-numeric: tabular-nums; }
+.socra-plot-variable { font-style: italic; }
+.socra-message-extras > .socra-plot { max-width: 560px; }
+
+@container whiteboard (max-width: 890px) {
+  .board-tools-add .board-tool-label { display: none; }
+}
+@container whiteboard (max-width: 485px) {
+  .board-tools-add { flex-basis: 100%; }
+  .board-tools-add .board-button { min-width: 36px; }
+  .board-tools-history { border: none; padding-left: 0; }
+}
 
 @media (max-width: 1024px) {
   .workspace-chat-split.doc-only-mode .workspace-panel { height: 100%; }

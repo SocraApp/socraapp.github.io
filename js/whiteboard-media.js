@@ -252,67 +252,154 @@
     }
   }
 
-  const mathWords = /^(?:x|a|pi|e|sin|cos|tan|asin|acos|atan|sqrt|abs|exp|log|ln|floor|ceil)$/;
-  function validPlot(plot) {
-    if (!plot || typeof plot.expression !== 'string' || !plot.expression.trim() || plot.expression.length > 120 ||
-        !/^[\da-z+\-*/^(). ]+$/i.test(plot.expression)) return false;
-    const tokens = plot.expression.match(/[a-z]+/gi) || [];
-    if (!tokens.every(token => mathWords.test(token))) return false;
-    return [plot.xMin, plot.xMax, plot.yMin, plot.yMax].every(value => Number.isFinite(value) && Math.abs(value) <= 10000) &&
-      plot.xMax - plot.xMin >= 0.001 && plot.yMax - plot.yMin >= 0.001;
+  const functions = {
+    sin:'\\sin', cos:'\\cos', tan:'\\tan', asin:'\\arcsin', acos:'\\arccos', atan:'\\arctan',
+    sqrt:'\\sqrt', abs:'\\left|', exp:'\\exp', log:'\\log', ln:'\\ln', floor:'\\lfloor', ceil:'\\lceil'
+  };
+  const parameters = {
+    a:{min:-5,max:5,initial:1}, b:{min:-5,max:5,initial:1},
+    c:{min:-6.3,max:6.3,initial:0}, d:{min:-5,max:5,initial:0}
+  };
+  const defaults = {xMin:-6.3,xMax:6.3,yMin:-5,yMax:5,xLabel:'x',yLabel:'y'};
+  const owns = (object,key) => Object.hasOwn(object,key);
+
+  function normalizeExpression(input) {
+    if (typeof input !== 'string' || input.length > 120) return '';
+    const source = input.trim().toLowerCase().replace(/^y\s*=\s*/,'')
+      .replaceAll('π','pi').replace(/[×·]/g,'*').replaceAll('−','-');
+    if (!source || /[^a-z\d.+\-*/^()\s]/.test(source)) return '';
+    const parts = source.match(/[a-z]+|(?:\d+\.?\d*|\.\d+)|[+\-*/^()]/g) || [];
+    if (parts.join('') !== source.replace(/\s/g,'')) return '';
+    const tokens = parts.flatMap(token => /^[xabcd]+$/.test(token) ? [...token] : [token]);
+    let depth = 0;
+    let previous = '';
+    let expression = '';
+    const value = token => /^(?:\d|\.\d|[xabcd]$|pi$|e$)/.test(token);
+    const complete = token => token === ')' || value(token);
+    for (const token of tokens) {
+      const fn = owns(functions,token);
+      if (!value(token) && !fn && !/^[()+\-*/^]$/.test(token)) return '';
+      if (owns(functions,previous) && token !== '(') return '';
+      if (complete(previous) && (value(token) || token === '(' || fn)) {
+        if (/^[\d.]/.test(previous) && /^[\d.]/.test(token)) return '';
+        expression += '*';
+      }
+      if (token === '(') depth++;
+      if (token === ')' && (--depth < 0 || !complete(previous))) return '';
+      if (/^[*/^]$/.test(token) && !complete(previous)) return '';
+      expression += token;
+      previous = token;
+    }
+    return !depth && complete(previous) && expression.length <= 120 ? expression : '';
   }
 
-  function plotCard(plot, compact = false, titleVisible = true) {
+  function validPlot(plot) {
+    return !!(plot && normalizeExpression(plot.expression) &&
+      [plot.xMin,plot.xMax,plot.yMin,plot.yMax].every(value => Number.isFinite(value) && Math.abs(value) <= 10000) &&
+      plot.xMax - plot.xMin >= 0.001 && plot.yMax - plot.yMin >= 0.001);
+  }
+
+  function equationText(expression) {
+    return 'y = ' + expression
+      .replace(/(sqrt|abs|floor|ceil)\(([^()]*)\)/g, (_,name,arg) => ({
+        sqrt:'\\sqrt{' + arg + '}', abs:'\\left|' + arg + '\\right|',
+        floor:'\\lfloor ' + arg + '\\rfloor', ceil:'\\lceil ' + arg + '\\rceil'
+      })[name])
+      .replace(/[a-z]+/g, (word,offset,source) => {
+        if (source[offset-1] === '\\') return word;
+        return word === 'pi' ? '\\pi ' : owns(functions,word) ? functions[word] + ' ' : word;
+      })
+      .replace(/\^(\d*\.?\d+|\([^()]*\))/g,(_,power) => '^{' + power.replace(/^\(|\)$/g,'') + '}')
+      .replaceAll('*','\\cdot ');
+  }
+
+  function plotCard(plot, {titleVisible = true, values = {}, onLayout} = {}) {
     const node = element('section', 'socra-plot');
-    if (compact && titleVisible) node.append(element('strong', '', plot.title || 'Function plot'));
-    node.append(element('code', '', 'y = ' + plot.expression));
-    if (compact) {
-      node.append(button('Explore graph', () => {
-        const {content} = mediaDialog(plot.title || 'Function plot');
-        content.append(plotCard(plot));
-      }));
-    } else {
-      const target = element('div', 'socra-plot-target');
-      target.textContent = 'Loading graph…';
-      node.append(target);
-      queueMicrotask(async () => {
-        try {
-          if (!validPlot(plot)) throw new Error('Unsupported plot');
-          graphLibrary ||= import('https://esm.sh/function-plot@1.26.0?bundle')
-            .then(module => module.default).catch(error => { graphLibrary = null; throw error; });
-          const draw = await graphLibrary;
-          if (!node.isConnected) return;
-          target.textContent = '';
-          const usesSlider = /\ba\b/.test(plot.expression);
-          const slider = element('input');
-          slider.type = 'range';
-          slider.min = '-10';
-          slider.max = '10';
-          slider.step = '0.25';
-          slider.value = '1';
-          const value = element('output', '', '1');
-          const drawPlot = () => {
-            const width = Math.max(220, Math.min(target.clientWidth, 720));
-            draw({target, width, height: Math.round(width * 0.62), grid:true,
-              xAxis:{domain:[plot.xMin, plot.xMax],label:plot.xLabel || 'x'},
-              yAxis:{domain:[plot.yMin, plot.yMax],label:plot.yLabel || 'y'},
-              data:[{fn:plot.expression, scope:{a:Number(slider.value)}, graphType:'polyline', nSamples:240}]});
-          };
-          drawPlot();
-          if (usesSlider) {
-            const label = element('label', 'socra-plot-slider', 'a');
-            label.append(slider, value);
-            target.before(label);
-            slider.addEventListener('input', () => { value.textContent = slider.value; drawPlot(); });
-          }
-        } catch {
-          target.textContent = 'This graph could not be rendered.';
-        }
+    if (titleVisible) node.append(element('strong', '', plot.title || 'Function plot'));
+    const expression = normalizeExpression(plot.expression);
+    const equation = element('div','socra-plot-equation');
+    if (window.katex && expression) {
+      katex.render(equationText(expression),equation,{throwOnError:false,trust:false});
+    } else equation.textContent = 'y = ' + plot.expression;
+    const target = element('div','socra-plot-target','Loading graph…');
+    target.setAttribute('role','img');
+    target.setAttribute('aria-label','Graph of y = ' + plot.expression);
+    node.append(equation,target);
+    const scope = {};
+    const sliders = element('div','socra-plot-sliders');
+    for (const [name,{min,max,initial}] of Object.entries(parameters)) {
+      if (!(expression.match(/[a-z]+/g) || []).includes(name)) continue;
+      const label = element('label','socra-plot-slider');
+      const variable = element('span','socra-plot-variable',name);
+      const slider = element('input');
+      slider.type = 'range';
+      slider.min = min;
+      slider.max = max;
+      slider.step = '0.1';
+      slider.value = values[name] ?? initial;
+      slider.setAttribute('aria-label','Parameter ' + name);
+      scope[name] = Number(slider.value);
+      const value = element('output','',slider.value);
+      slider.addEventListener('input',() => {
+        scope[name] = values[name] = Number(slider.value);
+        value.textContent = slider.value;
+        schedule();
       });
+      label.append(variable,slider,value);
+      sliders.append(label);
     }
+    if (sliders.childElementCount) node.append(sliders);
+    let render, frame;
+    function schedule() {
+      if (render && !frame) frame = requestAnimationFrame(() => { frame = null; render(); });
+    }
+    queueMicrotask(async () => {
+      if (!node.isConnected) return;
+      try {
+        if (!validPlot(plot)) throw new Error('Invalid graph');
+        graphLibrary ||= import('https://esm.sh/function-plot@1.26.0?bundle')
+          .then(module => module.default).catch(error => { graphLibrary = null; throw error; });
+        const draw = await graphLibrary;
+        if (!node.isConnected) return;
+        const options = {
+          target, disableZoom:true, grid:true,
+          xAxis:{domain:[plot.xMin,plot.xMax],label:plot.xLabel || 'x'},
+          yAxis:{domain:[plot.yMin,plot.yMax],label:plot.yLabel || 'y'},
+          data:[{fn:expression,scope,graphType:'polyline',nSamples:240}]
+        };
+        let pending = true;
+        render = () => {
+          if (!node.isConnected || !target.clientWidth) return;
+          try {
+            const width = target.clientWidth;
+            if (pending) target.replaceChildren();
+            options.width = width;
+            options.height = Math.round(Math.max(125,Math.min(width * 0.57,285)));
+            draw(options);
+            if (pending) onLayout?.();
+            pending = false;
+          } catch {
+            target.textContent = 'This equation could not be plotted.';
+          }
+        };
+        let previousWidth;
+        const observer = new ResizeObserver(() => {
+          if (!node.isConnected) { observer.disconnect(); return; }
+          if (target.clientWidth !== previousWidth) {
+            previousWidth = target.clientWidth;
+            schedule();
+          }
+        });
+        observer.observe(target);
+        schedule();
+      } catch {
+        target.textContent = 'This graph could not be loaded.';
+      }
+    });
     return node;
   }
 
   window.SocraAssets = SocraAssets;
-  window.SocraBoardUI = {element, button, previewAttachment, plotCard, validPlot, imageTypes, MAX_CHAT_FILES};
+  window.SocraBoardUI = {element, button, previewAttachment, plotCard, validPlot, normalizeExpression,
+    plotDefaults:defaults, imageTypes, MAX_CHAT_FILES};
 })();

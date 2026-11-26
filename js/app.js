@@ -299,7 +299,7 @@ async function deleteChat(chatId){
     const {error}=await sb.from('chats').delete().eq('id',chatId).select('id').single();
     if(error)throw error;
     chats=chats.filter(chat=>chat.id!==chatId);
-    if(currentChat?.id===chatId)createNewChat();
+    if(currentChat?.id===chatId){board.discardEditor();createNewChat();}
     renderChatHistory();
     try{await assets.removeFiles(files);}
     catch{showToast('Chat deleted. Some attachment files could not be removed from storage.',true);return;}
@@ -324,7 +324,8 @@ function resetWorkspace(){
   closeWorkspacePanel();
 }
 
-function createNewChat(skipPush=false){
+async function createNewChat(skipPush=false){
+  if(board.editing&&!await board.finishEdit())return;
   ++navigation;
   opening=false;
   closeDocumentsViews();
@@ -363,7 +364,7 @@ async function ensureChat(){
 
 async function openChat(chatId,skipPush=false,{showBoard=true,boardOnly=false}={}){
   const chat=chats.find(item=>item.id===chatId);
-  if(!chat)return;
+  if(!chat||board.editing&&!await board.finishEdit())return;
   const route=++navigation;
   opening=true;
   closeDocumentsViews();
@@ -412,6 +413,8 @@ async function readChatMessages(chatId){
 async function sendMessage(value){
   const content=value.trim();
   if(isSending||opening||(!content&&!queued.length))return;
+  const editRoute=navigation;
+  if(board.editing&&(!await board.finishEdit()||editRoute!==navigation||isSending))return;
   const scope=getBoardContext();
   if(scope.mode!=='off'&&(board.busy||board.loading)){
     showToast('Wait for the whiteboard to finish saving.',true);
@@ -665,6 +668,7 @@ function closeDocumentsViews(){
 }
 
 async function openDocumentsView(skipPush=false){
+  if(board.editing&&!await board.finishEdit())return;
   const route=++navigation;
   opening=false;
   exitDocOnlyMode();
@@ -700,6 +704,7 @@ function closeDocumentsView(){
 }
 
 async function openSingleWhiteboard(id,skipPush=false){
+  if(board.editing&&!await board.finishEdit())return;
   const route=++navigation;
   const {data,error}=await sb.from('workspace_documents').select('id,chat_id').eq('id',id).maybeSingle();
   if(route!==navigation)return;
@@ -789,7 +794,10 @@ function renderMessageExtras(node,record){
     extras.append(group);
   }
   if(validPlot(record.plot)){
-    extras.append(plotCard(record.plot,true),button('Pin graph to board',()=>pin(()=>board.addPlot(record.plot)),'board-button'));
+    const plot = plotCard(record.plot,{onLayout:()=>{
+      if(node.isConnected&&node===chatMessages.lastElementChild)chatMessages.scrollTop=chatMessages.scrollHeight;
+    }});
+    extras.append(plot,button('Pin graph to board',()=>pin(()=>board.addPlot(record.plot)),'board-button'));
   }
   if(Array.isArray(record.board_sources)&&record.board_sources.length){
     const panel=element('details','socra-source-list');
@@ -948,7 +956,8 @@ function setupEvents(){
   workspaceBtn.addEventListener('click',createWhiteboard);
   const workspaceBtnAction=$('workspace-btn-action');
   if(workspaceBtnAction)workspaceBtnAction.addEventListener('click',createWhiteboard);
-  closeWorkspace.addEventListener('click',()=>{
+  closeWorkspace.addEventListener('click',async()=>{
+    if(board.editing&&!await board.finishEdit())return;
     // If in doc-only mode (opened from Documents view), go back to documents list
     if($('workspace-chat-split').classList.contains('doc-only-mode')){
       openDocumentsView();

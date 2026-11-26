@@ -137,7 +137,7 @@ async function provider(messages: Message[], model: string, {permitTools = false
 function plotSpec(value: unknown) {
   const {title,expression,xMin,xMax,yMin,yMax,xLabel,yLabel} = object(value);
   if (typeof expression !== 'string' || !expression.trim() || !/^[\da-z+\-*/^(). ]{1,120}$/.test(expression) ||
-      (expression.match(/[a-z]+/g) || []).some(word => !/^(x|a|pi|e|sin|cos|tan|asin|acos|atan|sqrt|abs|exp|log|ln|floor|ceil)$/.test(word)) ||
+      (expression.match(/[a-z]+/g) || []).some(word => !/^(x|a|b|c|d|pi|e|sin|cos|tan|asin|acos|atan|sqrt|abs|exp|log|ln|floor|ceil)$/.test(word)) ||
       ![xMin,xMax,yMin,yMax].every(n => typeof n === 'number' && Number.isFinite(n) && Math.abs(n) <= 10000) ||
       Number(xMax)-Number(xMin) < 0.001 || Number(yMax)-Number(yMin) < 0.001) return null;
   return {title:typeof title === 'string' ? title.slice(0,120) : 'Function plot',expression,xMin,xMax,yMin,yMax,
