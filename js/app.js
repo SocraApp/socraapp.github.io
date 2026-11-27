@@ -621,12 +621,12 @@ function renderMessage(role,content,record={}){
 
 function showLoadingIndicator(){
   const el=document.createElement('div');el.className='ai-loading';
+  const infinity='M40 22 C33 14 28 9 20 9 C12 9 6 15 6 22 S12 35 20 35 C28 35 33 30 40 22 S52 9 60 9 C68 9 74 15 74 22 S68 35 60 35 C52 35 47 30 40 22 Z';
   el.innerHTML=`<div class="ai-loading-bubble">
     <div class="ai-thinking-figure">
-      <svg viewBox="0 0 84 34" width="84" height="34" aria-hidden="true">
-        <path class="ai-thinking-track" d="M8 20 Q8 8 20 8 H35 Q42 8 46 14 L53 22 Q56 26 62 26 H67 Q77 26 77 17 Q77 8 67 8 H62 Q56 8 53 12 L31 29 H20 Q8 29 8 20 Z" pathLength="100"/>
-        <path class="ai-thinking-pulse" d="M8 20 Q8 8 20 8 H35 Q42 8 46 14 L53 22 Q56 26 62 26 H67 Q77 26 77 17 Q77 8 67 8 H62 Q56 8 53 12 L31 29 H20 Q8 29 8 20 Z" pathLength="100"/>
-        <circle cx="20" cy="8" r="2.5"/><circle cx="67" cy="26" r="2.5"/><circle cx="31" cy="29" r="2.5"/>
+      <svg viewBox="0 0 80 44" width="80" height="44" aria-hidden="true">
+        <path class="ai-thinking-track" d="${infinity}"/>
+        <path class="ai-thinking-pulse" d="${infinity}" pathLength="100"/>
       </svg>
       <button type="button" class="ai-thinking-control" aria-label="Reverse the thinking animation" aria-pressed="false" title="Reverse the animation"></button>
     </div>

@@ -171,7 +171,14 @@
             labels,
             datasets: series.map(({field, label, light, dark, marker}) => {
               const color = isDark ? dark : light;
-              return { label, data: cd.map(day => day[field]), borderColor: color, backgroundColor: color, pointStyle: marker, fill: false };
+              return {
+                label,
+                data: cd.map(day => day[field]),
+                borderColor: color,
+                backgroundColor: color,
+                pointStyle: marker,
+                fill: { target: 'origin', above: color + (isDark ? '22' : '1E') }
+              };
             })
           },
           options: {
@@ -185,6 +192,7 @@
               x: { grid: { display: false }, ticks: { color: labelColor } }
             },
             plugins: {
+              filler: { drawTime: 'beforeDatasetsDraw' },
               legend: { position: 'bottom', labels: { color: labelColor, usePointStyle: true, boxWidth: 10, padding: 12 } }
             }
           }

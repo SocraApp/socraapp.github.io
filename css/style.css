@@ -309,11 +309,17 @@ img { max-width: 100%; height: auto; display: block; }
   padding: 6px 9px;
   background: var(--ink);
   color: var(--canvas);
+  border: 1px solid transparent;
   border-radius: var(--r);
   box-shadow: var(--shadow-card);
   white-space: nowrap;
   font-size: 12px;
   font-weight: 600;
+}
+[data-theme="dark"] .sidebar-tooltip {
+  background: var(--surface-3);
+  color: var(--ink);
+  border-color: var(--border-strong);
 }
 .sidebar-tooltip[hidden] { display: none; }
 .sidebar-tooltip kbd { padding: 2px 4px; border: 1px solid currentColor; border-radius: 3px; font: inherit; font-size: 11px; }
@@ -910,10 +916,16 @@ img { max-width: 100%; height: auto; display: block; }
 }
 .ai-thinking-figure { position: relative; display: grid; place-items: center; min-height: 44px; color: var(--ink-muted); }
 .ai-thinking-figure svg { display: block; overflow: visible; }
-.ai-thinking-figure circle { fill: var(--canvas); stroke: currentColor; stroke-width: 1.5; }
 .ai-thinking-track, .ai-thinking-pulse { fill: none; stroke-linecap: round; }
-.ai-thinking-track { stroke: currentColor; stroke-width: 1; opacity: 0.65; }
-.ai-thinking-pulse { stroke: var(--primary); stroke-width: 2.5; stroke-dasharray: 16 84; animation: thinking-path 2.8s linear infinite; }
+.ai-thinking-track { stroke: currentColor; stroke-width: 1.75; opacity: 0.55; }
+.ai-thinking-pulse {
+  stroke: var(--primary);
+  stroke-width: 2.75;
+  stroke-dasharray: 24 76;
+  filter: drop-shadow(0 0 3px color-mix(in srgb, var(--primary) 65%, transparent))
+          drop-shadow(0 0 6px color-mix(in srgb, var(--primary) 30%, transparent));
+  animation: thinking-path 2.2s linear infinite;
+}
 .ai-loading.is-reversed .ai-thinking-pulse { animation-direction: reverse; }
 .ai-thinking-control { position: absolute; inset: 0; cursor: pointer; border-radius: var(--r); }
 .ai-thinking-control:hover { background: var(--primary-06); }
@@ -923,6 +935,7 @@ img { max-width: 100%; height: auto; display: block; }
 
 @media (prefers-reduced-motion: reduce) {
   .ai-loading, .ai-thinking-pulse { animation: none; }
+  .ai-thinking-pulse { stroke-dasharray: none; filter: none; stroke-width: 2; }
   .ai-thinking-control { display: none; }
 }
 
