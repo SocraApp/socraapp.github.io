@@ -917,7 +917,7 @@ img { max-width: 100%; height: auto; display: block; }
 .ai-thinking-symbol { display: block; overflow: visible; pointer-events: none; }
 .ai-thinking-track { fill: none; stroke: var(--ink-muted); stroke-width: 2; opacity: 0.65; }
 .ai-thinking-glow {
-  color: #285fc7;
+  color: var(--primary);
   fill: none;
   stroke: currentColor;
   stroke-width: 2.75;
@@ -926,7 +926,6 @@ img { max-width: 100%; height: auto; display: block; }
           drop-shadow(0 0 5px color-mix(in srgb, currentColor 45%, transparent));
   animation: thinking-path 2s linear infinite;
 }
-[data-theme="dark"] .ai-thinking-glow { color: #78b3ff; }
 .ai-loading-text { font-size: var(--label); color: var(--ink); }
 @keyframes thinking-path { to { stroke-dashoffset: -100; } }
 
