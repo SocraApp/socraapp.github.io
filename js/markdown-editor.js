@@ -36,14 +36,19 @@
                 import(moduleUrls.language),
                 import(moduleUrls.markdown),
                 import(moduleUrls.languageData),
-            ]).then(([state, view, commands, language, markdown, languageData]) => ({
-                ...state,
-                ...view,
-                ...commands,
-                ...language,
-                ...markdown,
-                ...languageData,
-            }));
+            ]).then(([state, view, commands, language, markdown, languageData]) => {
+                // Chromium can keep sending text to an EditContext after its editor closes.
+                // Use CodeMirror's contenteditable input so the chat composer can take over.
+                view.EditorView.EDIT_CONTEXT = false;
+                return {
+                    ...state,
+                    ...view,
+                    ...commands,
+                    ...language,
+                    ...markdown,
+                    ...languageData,
+                };
+            });
         }
         return cmPromise;
     }

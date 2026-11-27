@@ -388,6 +388,20 @@
       if (item.kind === 'note' || item.kind === 'sticky') {
         edit.read = () => ({...readTitle(),body:edit.readMarkdown()});
       }
+      const editEvents = new AbortController();
+      const {signal} = editEvents;
+      let saveTimer;
+      const saveAfterFocusChange = () => {
+        clearTimeout(saveTimer);
+        // Let the browser complete the focus transition before making the editor inert.
+        saveTimer = setTimeout(() => {
+          if (this.editing === edit) this.finishEdit();
+        },0);
+      };
+      edit.stopListening = () => {
+        editEvents.abort();
+        clearTimeout(saveTimer);
+      };
       card.addEventListener('keydown',event => {
         if (this.editing !== edit) return;
         if (event.key === 'Escape' && edit.closeFormatting?.()) {
@@ -401,11 +415,13 @@
           event.preventDefault();
           this.finishEdit(event.key === 'Escape',true);
         }
-      },{capture:true});
+      },{capture:true,signal});
       card.addEventListener('focusout',event => {
-        if (this.editing !== edit || !event.relatedTarget || card.contains(event.relatedTarget)) return;
-        this.finishEdit();
-      });
+        if (event.relatedTarget && !card.contains(event.relatedTarget)) saveAfterFocusChange();
+      },{signal});
+      document.addEventListener('pointerdown',event => {
+        if (event.button === 0 && !card.contains(event.target)) saveAfterFocusChange();
+      },{capture:true,signal});
       (rename ? title : focus).focus({preventScroll:true});
       if (rename || focus === title || focus === edit.expression) (rename ? title : focus).select();
     }
@@ -539,6 +555,7 @@
     discardEditor() {
       const edit = this.editing;
       this.editing = null;
+      edit?.stopListening?.();
       edit?.dispose?.();
     }
 
@@ -554,9 +571,11 @@
       }
       const close = () => {
         if (this.editing !== edit) return;
+        const active = document.activeElement;
+        const shouldRestore = restoreFocus && (active === document.body || edit.card.contains(active));
         this.discardEditor();
         this.draw();
-        if (restoreFocus) this.nodes.get(edit.id)?.querySelector('.board-card-grip')?.focus({preventScroll:true});
+        if (shouldRestore) this.nodes.get(edit.id)?.querySelector('.board-card-grip')?.focus({preventScroll:true});
         if (this.refreshPending) {
           this.refreshPending = false;
           this.refresh();
