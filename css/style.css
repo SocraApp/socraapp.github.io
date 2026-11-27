@@ -914,28 +914,39 @@ img { max-width: 100%; height: auto; display: block; }
   padding: 8px 13px 8px 9px;
   max-width: 100%;
 }
-.ai-thinking-symbol { display: block; overflow: visible; pointer-events: none; }
-.ai-thinking-track { fill: none; stroke: var(--ink-muted); stroke-width: 2; opacity: 0.65; }
-.ai-thinking-glow {
-  color: var(--primary);
-  fill: none;
-  stroke: currentColor;
-  stroke-width: 2.75;
-  stroke-dasharray: 18 82;
-  filter: drop-shadow(0 0 2px currentColor)
-          drop-shadow(0 0 5px color-mix(in srgb, currentColor 45%, transparent));
-  animation: thinking-path 2s linear infinite;
+.ai-thinking-symbol {
+  --thinking-period: 2.6s;
+  --thinking-length: 27px;
+  --thinking-glow: 3px;
+  display: block;
+  overflow: visible;
+  pointer-events: none;
 }
+.ai-thinking-track { fill: none; stroke: var(--ink-muted); stroke-width: 1.4; opacity: 0.45; }
+.ai-thinking-trail {
+  fill: none;
+  stroke: var(--primary);
+  filter: drop-shadow(0 0 var(--thinking-glow) color-mix(in srgb, var(--primary) 75%, transparent));
+}
+.ai-thinking-glow {
+  --dash-length: calc(var(--thinking-length) * var(--trail-share));
+  stroke-dasharray: var(--dash-length) calc(100px - var(--dash-length));
+  animation: thinking-path var(--thinking-period) linear infinite;
+}
+.ai-thinking-glow:last-child { stroke: color-mix(in srgb, var(--primary) 75%, var(--ink)); }
 .ai-loading-text { font-size: var(--label); color: var(--ink); }
-@keyframes thinking-path { to { stroke-dashoffset: -100; } }
+@keyframes thinking-path {
+  from { stroke-dashoffset: var(--dash-length); }
+  to { stroke-dashoffset: calc(var(--dash-length) - 100px); }
+}
 
 @media (prefers-reduced-motion: reduce) {
   .ai-loading { animation: none; }
   /* Keep the reply activity visible with a slower, softer trace. */
+  .ai-thinking-symbol { --thinking-period: 6s; --thinking-glow: 1.25px; }
   .ai-thinking-glow {
-    animation-duration: 6s !important;
+    animation-duration: var(--thinking-period) !important;
     animation-iteration-count: infinite !important;
-    filter: drop-shadow(0 0 2px color-mix(in srgb, currentColor 50%, transparent));
   }
 }
 

@@ -621,11 +621,24 @@ function renderMessage(role,content,record={}){
 
 function showLoadingIndicator(){
   const el=document.createElement('div');el.className='ai-loading';
-  const infinity='M16 6 A14 14 0 1 0 16 34 C20 34 24 30 32 20 S44 6 48 6 A14 14 0 1 1 48 34 C44 34 40 30 32 20 S20 6 16 6 Z';
+  // Cubic approximation of a Bernoulli lemniscate.
+  const infinity=`M65 20
+    C65 25.06 60.55 29.24 56.09 30.05 C51.64 30.86 47.51 29.24 44.29 27.18 C41.07 25.11 38.53 22.53 36 20
+    C33.47 17.47 30.93 14.89 27.71 12.82 C24.49 10.76 20.36 9.14 15.91 9.95 C11.45 10.76 7 14.94 7 20
+    C7 25.06 11.45 29.24 15.91 30.05 C20.36 30.86 24.49 29.24 27.71 27.18 C30.93 25.11 33.47 22.53 36 20
+    C38.53 17.47 41.07 14.89 44.29 12.82 C47.51 10.76 51.64 9.14 56.09 9.95 C60.55 10.76 65 14.94 65 20 Z`;
+  // Shorter, brighter strokes share a leading edge to form one tapered trail.
+  const trail=[
+    [1,0.75,0.13], [0.84,1.05,0.22], [0.68,1.35,0.31], [0.52,1.65,0.43],
+    [0.36,1.95,0.57], [0.20,2.25,0.73], [0.09,2.6,0.9]
+  ].map(([share,width,opacity])=>
+    `<use class="ai-thinking-glow" href="#ai-thinking-path" style="--trail-share:${share}" stroke-width="${width}" opacity="${opacity}"/>`
+  ).join('');
   el.innerHTML=`<div class="ai-loading-bubble">
-    <svg class="ai-thinking-symbol" viewBox="0 0 64 40" width="64" height="40" aria-hidden="true" focusable="false">
-      <path class="ai-thinking-track" d="${infinity}"/>
-      <path class="ai-thinking-glow" d="${infinity}" pathLength="100"/>
+    <svg class="ai-thinking-symbol" viewBox="0 0 72 40" width="72" height="40" aria-hidden="true" focusable="false">
+      <defs><path id="ai-thinking-path" d="${infinity}" pathLength="100"/></defs>
+      <use class="ai-thinking-track" href="#ai-thinking-path"/>
+      <g class="ai-thinking-trail">${trail}</g>
     </svg>
     <span class="ai-loading-text" role="status">Socra is thinking</span>
   </div>`;
