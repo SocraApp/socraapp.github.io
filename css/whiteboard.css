@@ -391,12 +391,6 @@
   .board-tools-history { border: none; padding-left: 0; }
 }
 
-@media (max-width: 1024px) {
-  .workspace-chat-split.doc-only-mode .workspace-panel { height: 100%; }
-  .workspace-panel:not(.hidden) { flex: 0 0 55%; min-height: 0; }
-  .workspace-chat-split.doc-only-mode .workspace-panel { flex-basis: 100%; }
-  .workspace-panel:not(.hidden) ~ .chat-panel { flex: 1; min-height: 0; }
-}
 @media (max-width: 600px) {
   .board-toolbar, .board-footer { padding: 5px 6px; gap: 4px; }
   .board-button, .board-dialog button { min-height: 36px; padding-inline: 6px; }

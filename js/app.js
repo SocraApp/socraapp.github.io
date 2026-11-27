@@ -14,10 +14,12 @@ function setSendDisabled(d){if(sendBtn)sendBtn.disabled=d;if(sendBtnAction)sendB
 const welcomeComposerInput=$('welcome-composer-input'),welcomeSendBtn=$('welcome-send-btn');
 const attachmentLists=[$('welcome-attachments'),$('chat-attachments')];
 const chatPanel=$('chat-panel');
+const workspaceSplit=$('workspace-chat-split');
 const workspaceBtn=$('workspace-btn'),workspacePanel=$('workspace-panel'),closeWorkspace=$('close-workspace');
 const workspaceTitle=$('workspace-title'),profileAvatar=$('profile-avatar'),profileName=$('profile-name');
 const profilePlan=$('profile-plan'),upgradeBtn=$('upgrade-btn');
 const toastContainer=$('toast-container'),mobileMenuBtn=$('mobile-menu-btn');
+const mobileSidebar=matchMedia('(max-width: 768px)');
 const reopenWorkspaceBtn=$('reopen-workspace-btn'),sidebarLogoFull=$('sidebar-logo-full'),sidebarLogoSmall=$('sidebar-logo-small');
 const documentsLink=$('documents-link'),documentsView=$('documents-view'),documentsList=$('documents-list'),documentsCloseBtn=$('documents-close-btn');
 const settingsBtn=null,settingsPanel=$('settings-panel'),settingsOverlay=$('settings-overlay');
@@ -90,6 +92,7 @@ async function init(){
   });
   setupAttachments();
   setupEvents();
+  setupWorkspaceResize();
   setupSettingsEvents();
   setupDocumentsEvents();
   setupPlanSelector();
@@ -99,7 +102,8 @@ async function init(){
   // Ensure textareas have correct initial height (prevents the empty-state scrollbar glitch)
   autoResizeComposer();
   checkMobile();
-  window.addEventListener('resize',()=>{checkMobile();autoResizeComposer();});
+  mobileSidebar.addEventListener('change',checkMobile);
+  window.addEventListener('resize',()=>autoResizeComposer());
   document.addEventListener('visibilitychange',()=>{
     if(document.visibilityState==='visible')requestAnimationFrame(()=>autoResizeComposer());
   });
@@ -342,7 +346,7 @@ async function createNewChat(skipPush=false){
   exitDocOnlyMode();
   currentChat=null;
   resetWorkspace();
-  sidebar.classList.remove('mobile-open');
+  setMobileSidebar(false);
   documentsLink.classList.remove('active');
   chatMessages.replaceChildren(welcomeScreen);
   document.querySelectorAll('.chat-item').forEach(item=>item.classList.remove('active'));
@@ -378,7 +382,7 @@ async function openChat(chatId,skipPush=false,{showBoard=true,boardOnly=false}={
   if(!chat||board.editing&&!await board.finishEdit())return;
   const route=++navigation;
   opening=true;
-  sidebar.classList.remove('mobile-open');
+  setMobileSidebar(false);
   closeDocumentsViews();
   exitDocOnlyMode();
   documentsLink.classList.remove('active');
@@ -464,7 +468,10 @@ async function sendMessage(input){
       renderMessage('user',content,{...data,files:files.map(entry=>entry.asset)});
       pending=showLoadingIndicator();
     }
-    sb.from('chats').update({updated_at:new Date().toISOString()}).eq('id',chat.id).then(()=>{});
+    const updatedAt=new Date().toISOString();
+    sb.from('chats').update({updated_at:updatedAt}).eq('id',chat.id).then(({error})=>{
+      if(!error)chat.updated_at=updatedAt;
+    });
     await completeTurn(chat,userMessage.id,scope,route);
   }catch(error){
     if(route===navigation){
@@ -472,7 +479,7 @@ async function sendMessage(input){
       if(userMessage)showRetry(currentChat,userMessage.id,scope,route);
     }
   }finally{
-    pending?.remove();
+    hideLoadingIndicator(pending);
     isSending=false;
     syncSendButtons();
     renderQueued();
@@ -496,9 +503,10 @@ function showRetry(chat,turnId,scope,route){
     if(isSending||route!==navigation)return;
     isSending=retry.disabled=true;
     syncSendButtons();
+    const pending=showLoadingIndicator();
     try{await completeTurn(chat,turnId,scope,route);row.remove();}
     catch(error){if(route===navigation)showToast(error.message,true);}
-    finally{isSending=retry.disabled=false;syncSendButtons();}
+    finally{hideLoadingIndicator(pending);isSending=retry.disabled=false;syncSendButtons();}
   },'board-button');
   row.append(retry);
   chatMessages.append(row);
@@ -612,10 +620,33 @@ function renderMessage(role,content,record={}){
 }
 
 function showLoadingIndicator(){
-  const el=document.createElement('div');el.className='ai-loading';el.id='ai-loading';
-  el.innerHTML=`<div class="ai-loading-bubble"><div class="ai-loading-dots"><div class="ai-loading-dot"></div><div class="ai-loading-dot"></div><div class="ai-loading-dot"></div></div><div class="ai-loading-text"><span>Socra is thinking...</span></div></div>`;
+  const el=document.createElement('div');el.className='ai-loading';
+  el.innerHTML=`<div class="ai-loading-bubble">
+    <div class="ai-thinking-figure">
+      <svg viewBox="0 0 84 34" width="84" height="34" aria-hidden="true">
+        <path class="ai-thinking-track" d="M8 20 Q8 8 20 8 H35 Q42 8 46 14 L53 22 Q56 26 62 26 H67 Q77 26 77 17 Q77 8 67 8 H62 Q56 8 53 12 L31 29 H20 Q8 29 8 20 Z" pathLength="100"/>
+        <path class="ai-thinking-pulse" d="M8 20 Q8 8 20 8 H35 Q42 8 46 14 L53 22 Q56 26 62 26 H67 Q77 26 77 17 Q77 8 67 8 H62 Q56 8 53 12 L31 29 H20 Q8 29 8 20 Z" pathLength="100"/>
+        <circle cx="20" cy="8" r="2.5"/><circle cx="67" cy="26" r="2.5"/><circle cx="31" cy="29" r="2.5"/>
+      </svg>
+      <button type="button" class="ai-thinking-control" aria-label="Reverse the thinking animation" aria-pressed="false" title="Reverse the animation"></button>
+    </div>
+    <span class="ai-loading-text" role="status">Socra is thinking…</span>
+  </div>`;
+  const control=el.querySelector('.ai-thinking-control');
+  control.addEventListener('click',()=>{
+    const reversing=el.classList.toggle('is-reversed');
+    control.setAttribute('aria-pressed',String(reversing));
+  });
   chatMessages.appendChild(el);chatMessages.scrollTop=chatMessages.scrollHeight;return el;
 }
+
+function hideLoadingIndicator(indicator){
+  if(!indicator)return;
+  const hadFocus=indicator.contains(document.activeElement);
+  indicator.remove();
+  if(hadFocus)composerInput.focus({preventScroll:true});
+}
+
 function boardTitle(row){return row.title==='Untitled Document'?'Untitled Whiteboard':row.title;}
 
 async function mountWhiteboard(data,files,visible){
@@ -687,6 +718,7 @@ async function openDocumentsView(skipPush=false){
   if(board.editing&&!await board.finishEdit())return;
   const route=++navigation;
   opening=false;
+  setMobileSidebar(false);
   exitDocOnlyMode();
   $('workspace-chat-split').classList.add('hidden');
   documentsView.classList.remove('hidden');
@@ -1007,15 +1039,70 @@ function setupDocumentsEvents(){
   $('show-chat-btn').addEventListener('click',showChatFromBoard);
 }
 
+function setupWorkspaceResize(){
+  const handle=$('workspace-resize');
+  const stacked=matchMedia('(max-width: 1024px)');
+  const preferred={vertical:58,horizontal:55};
+  let orientation,space,min,max,value,grabOffset;
+
+  const sync=()=>{
+    if(!handle.offsetWidth||!handle.offsetHeight)return;
+    const horizontal=stacked.matches;
+    orientation=horizontal?'horizontal':'vertical';
+    space=horizontal?workspaceSplit.clientHeight-handle.offsetHeight:workspaceSplit.clientWidth-handle.offsetWidth;
+    if(space<=0)return;
+    min=Math.min(38,Math.ceil((horizontal?170:300)*100/space));
+    max=100-Math.min(38,Math.ceil((horizontal?190:320)*100/space));
+    value=Math.min(max,Math.max(min,preferred[orientation]));
+    workspaceSplit.style.setProperty('--whiteboard-size',space*value/100+'px');
+    handle.setAttribute('aria-orientation',orientation);
+    handle.setAttribute('aria-valuemin',min);
+    handle.setAttribute('aria-valuemax',max);
+    handle.setAttribute('aria-valuenow',Math.round(value));
+  };
+  const resize=next=>{
+    preferred[orientation]=Math.min(max,Math.max(min,next));
+    sync();
+  };
+  const offset=event=>{
+    const rect=workspaceSplit.getBoundingClientRect();
+    return orientation==='horizontal'?event.clientY-rect.top:event.clientX-rect.left;
+  };
+
+  handle.addEventListener('pointerdown',event=>{
+    if(event.button!==0||!event.isPrimary)return;
+    sync();
+    grabOffset=offset(event)-space*value/100;
+    handle.setPointerCapture(event.pointerId);
+    handle.classList.add('is-resizing');
+  });
+  handle.addEventListener('pointermove',event=>{
+    if(handle.hasPointerCapture(event.pointerId))resize((offset(event)-grabOffset)*100/space);
+  });
+  handle.addEventListener('lostpointercapture',()=>handle.classList.remove('is-resizing'));
+  handle.addEventListener('keydown',event=>{
+    const [smaller,larger]=orientation==='horizontal'?['ArrowUp','ArrowDown']:['ArrowLeft','ArrowRight'];
+    const next={Home:min,End:max,[smaller]:value-5,[larger]:value+5}[event.key];
+    if(typeof next!=='number')return;
+    event.preventDefault();
+    resize(next);
+  });
+  const observer=new ResizeObserver(sync);
+  observer.observe(workspaceSplit);
+  observer.observe(handle);
+}
+
 function setupEvents(){
-  sidebarToggle.addEventListener('click',()=>sidebar.classList.toggle('collapsed'));
+  sidebarToggle.addEventListener('click',toggleSidebar);
   // Expanded sidebar: logo creates new chat
   sidebarLogoFull.addEventListener('click',e=>{e.preventDefault();createNewChat();});
   // Collapsed sidebar: small logo expands the sidebar
-  sidebarLogoSmall.addEventListener('click',e=>{e.preventDefault();sidebar.classList.remove('collapsed');});
+  sidebarLogoSmall.addEventListener('click',toggleSidebar);
   // Spotlight search — Mac Spotlight-style popup
   searchToggle.addEventListener('click',openSpotlight);
   setupSpotlight();
+  setupSidebarTooltips();
+  document.addEventListener('keydown',handleAppShortcut,{capture:true});
   newChatBtn.addEventListener('click',createNewChat);
   sendBtn.addEventListener('click',()=>sendMessage(composerInput));
   if(sendBtnAction)sendBtnAction.addEventListener('click',()=>sendMessage(composerInput));
@@ -1058,7 +1145,7 @@ function setupEvents(){
   }});
   $('profile-info').addEventListener('click',()=>{openSettings();});
   upgradeBtn.addEventListener('click',()=>window.location.href='/pricing.html');
-  if(mobileMenuBtn)mobileMenuBtn.addEventListener('click',()=>sidebar.classList.toggle('mobile-open'));
+  mobileMenuBtn.addEventListener('click',toggleSidebar);
   // Model selectors — main composer + welcome composer. Both share state via setSelectedModel().
   // Models: OpenRouter (active), OpenAI API (coming soon), Socra (coming soon)
   const selectors=[
@@ -1141,111 +1228,175 @@ function autoResizeComposer(keepEndVisible=false){
 }
 function escapeHtml(t){const d=document.createElement('div');d.textContent=t;return d.innerHTML;}
 function showToast(msg,isErr=false){const t=document.createElement('div');t.className='toast'+(isErr?' error':'');t.textContent=msg;toastContainer.appendChild(t);setTimeout(()=>{t.style.opacity='0';t.style.transform='translateX(20px)';t.style.transition='all 0.3s';setTimeout(()=>t.remove(),300);},4000);}
-function checkMobile(){if(window.innerWidth<=768){mobileMenuBtn.style.display='flex';sidebar.classList.remove('collapsed');sidebar.classList.remove('mobile-open');}else{mobileMenuBtn.style.display='none';sidebar.classList.remove('mobile-open');}}
+function setMobileSidebar(open){
+  sidebar.classList.toggle('mobile-open',mobileSidebar.matches&&open);
+  sidebar.inert=mobileSidebar.matches&&!open;
+  mobileMenuBtn.setAttribute('aria-expanded',String(mobileSidebar.matches&&open));
+}
+
+function checkMobile(){
+  mobileMenuBtn.style.display=mobileSidebar.matches?'flex':'none';
+  if(mobileSidebar.matches)sidebar.classList.remove('collapsed');
+  setMobileSidebar(false);
+}
+
+function toggleSidebar(){
+  if(mobileSidebar.matches){
+    const open=!sidebar.classList.contains('mobile-open');
+    const restoreFocus=!open&&sidebar.contains(document.activeElement);
+    setMobileSidebar(open);
+    if(restoreFocus)mobileMenuBtn.focus({preventScroll:true});
+    return;
+  }
+  const active=document.activeElement;
+  const collapsed=sidebar.classList.toggle('collapsed');
+  closeChatDropdown();
+  if(collapsed&&(active===sidebarToggle||chatHistory.contains(active)&&!upgradeBtn.contains(active)))sidebarLogoSmall.focus({preventScroll:true});
+  if(!collapsed&&active===sidebarLogoSmall)sidebarToggle.focus({preventScroll:true});
+  $('sidebar-tooltip').hidden=true;
+}
+
+function setupSidebarTooltips(){
+  const tooltip=$('sidebar-tooltip');
+  const shortcut=tooltip.querySelector('kbd');
+  let anchor,hideTimer;
+  const hide=()=>{clearTimeout(hideTimer);tooltip.hidden=true;anchor=null;};
+  const scheduleHide=()=>{clearTimeout(hideTimer);hideTimer=setTimeout(hide,150);};
+  const show=control=>{
+    if(!sidebar.classList.contains('collapsed')&&control!==searchToggle&&control!==sidebarToggle)return;
+    clearTimeout(hideTimer);
+    anchor=control;
+    tooltip.querySelector('span').textContent=control.getAttribute('aria-label');
+    const keys=control.getAttribute('aria-keyshortcuts');
+    shortcut.hidden=!keys;
+    shortcut.textContent=keys?.replace('Control','Ctrl').replaceAll('+',' + ')||'';
+    const {right,top,height}=control.getBoundingClientRect();
+    tooltip.hidden=false;
+    const edge=sidebar.classList.contains('collapsed')?Math.max(right,sidebar.getBoundingClientRect().right):right;
+    const left=Math.min(edge+8,window.innerWidth-tooltip.offsetWidth-8);
+    const center=Math.max(tooltip.offsetHeight/2+8,Math.min(top+height/2,window.innerHeight-tooltip.offsetHeight/2-8));
+    tooltip.style.left=left+'px';
+    tooltip.style.top=center+'px';
+  };
+  for(const control of sidebar.querySelectorAll('[aria-label]')){
+    control.addEventListener('pointerenter',event=>{if(event.pointerType!=='touch')show(control);});
+    control.addEventListener('pointerleave',()=>{if(anchor===control&&!control.matches(':focus-visible'))scheduleHide();});
+    control.addEventListener('focus',()=>{if(control.matches(':focus-visible'))show(control);});
+    control.addEventListener('blur',()=>{if(anchor===control)scheduleHide();});
+    control.addEventListener('click',hide);
+  }
+  tooltip.addEventListener('pointerenter',()=>clearTimeout(hideTimer));
+  tooltip.addEventListener('pointerleave',hide);
+  document.addEventListener('keydown',event=>{if(event.key==='Escape')hide();});
+  window.addEventListener('resize',hide);
+}
+
+function handleAppShortcut(event){
+  if(!event.ctrlKey||event.altKey||event.metaKey||event.isComposing||settingsPanel.classList.contains('open'))return;
+  const key=event.key.toLowerCase();
+  if(event.shiftKey?!['o','s'].includes(key):key!=='k')return;
+  event.preventDefault();
+  event.stopPropagation();
+  if(event.repeat)return;
+  if(key==='k'){openSpotlight();return;}
+  if(spotlightState.open)closeSpotlight();
+  if(key==='o')createNewChat();
+  else toggleSidebar();
+}
 
 // ============================================
 // Spotlight Search (Mac Spotlight-style popup)
 // ============================================
-let spotlightState={open:false,results:[],selectedIndex:0};
+const spotlightState={open:false,results:[],selectedIndex:0,previousFocus:null};
 
 function openSpotlight(){
   if(spotlightState.open)return;
   spotlightState.open=true;
-  const popup=$('spotlight-popup'),overlay=$('spotlight-overlay'),input=$('spotlight-input'),results=$('spotlight-results');
-  if(!popup||!overlay||!input||!results)return;
-  // Reset state
+  spotlightState.previousFocus=document.activeElement;
+  const popup=$('spotlight-popup'),overlay=$('spotlight-overlay'),input=$('spotlight-input');
   input.value='';
-  spotlightState.results=chats.slice();
-  spotlightState.selectedIndex=0;
-  renderSpotlightResults();
-  // Show popup
+  filterSpotlightResults();
   overlay.classList.add('open');
   popup.classList.add('open');
+  input.setAttribute('aria-expanded','true');
   document.body.style.overflow='hidden';
-  // Focus the input after the transition starts
-  setTimeout(()=>input.focus(),50);
+  input.focus({preventScroll:true});
 }
 
 function closeSpotlight(){
   if(!spotlightState.open)return;
   spotlightState.open=false;
-  const popup=$('spotlight-popup'),overlay=$('spotlight-overlay');
-  if(popup)popup.classList.remove('open');
-  if(overlay)overlay.classList.remove('open');
+  $('spotlight-popup').classList.remove('open');
+  $('spotlight-overlay').classList.remove('open');
+  $('spotlight-input').setAttribute('aria-expanded','false');
   document.body.style.overflow='';
+  spotlightState.previousFocus?.focus({preventScroll:true});
+  spotlightState.previousFocus=null;
+}
+
+function filterSpotlightResults(){
+  const query=$('spotlight-input').value.trim().toLowerCase();
+  const recency=chat=>Date.parse(chat.updated_at||chat.created_at)||0;
+  const matches=chats.filter(chat=>!query||chat.title.toLowerCase().includes(query))
+    .sort((a,b)=>recency(b)-recency(a));
+  spotlightState.results=matches.slice(0,5);
+  spotlightState.selectedIndex=0;
+  renderSpotlightResults();
 }
 
 function renderSpotlightResults(){
+  const input=$('spotlight-input');
   const resultsEl=$('spotlight-results');
-  if(!resultsEl)return;
   const results=spotlightState.results;
   if(!results.length){
-    const query=$('spotlight-input')?.value||'';
-    resultsEl.innerHTML=`<div class="spotlight-empty">${query?'No chats match your search.':'No chats yet. Start a new chat to begin.'}</div>`;
+    const query=input.value.trim();
+    input.removeAttribute('aria-activedescendant');
+    resultsEl.innerHTML=`<div class="spotlight-empty" role="status">${query?'No chats match your search.':'No chats yet. Start a new chat to begin.'}</div>`;
     return;
   }
   const icon='<svg class="spotlight-result-icon" width="15" height="15" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2"><path d="M21 15a2 2 0 0 1-2 2H7l-4 4V5a2 2 0 0 1 2-2h14a2 2 0 0 1 2 2z"></path></svg>';
   resultsEl.innerHTML=results.map((chat,i)=>{
     const isSel=i===spotlightState.selectedIndex;
-    return `<div class="spotlight-result${isSel?' selected':''}" data-chat-id="${chat.id}" data-index="${i}">${icon}<span class="spotlight-result-title">${escapeHtml(chat.title)}</span></div>`;
+    return `<div class="spotlight-result${isSel?' selected':''}" id="spotlight-chat-${i}" role="option" aria-selected="${isSel}" data-index="${i}">${icon}<span class="spotlight-result-title">${escapeHtml(chat.title)}</span></div>`;
   }).join('');
-  // Wire up click handlers
-  resultsEl.querySelectorAll('.spotlight-result').forEach(el=>{
-    el.addEventListener('click',()=>{
-      const id=el.dataset.chatId;
-      closeSpotlight();
-      openChat(id);
-    });
-  });
+  input.setAttribute('aria-activedescendant','spotlight-chat-'+spotlightState.selectedIndex);
+}
+
+function openSpotlightResult(index){
+  const chat=spotlightState.results[index];
+  if(!chat)return;
+  closeSpotlight();
+  openChat(chat.id);
 }
 
 function setupSpotlight(){
-  const popup=$('spotlight-popup'),overlay=$('spotlight-overlay'),input=$('spotlight-input');
-  if(!popup||!overlay||!input)return;
-  // Close on overlay click
-  overlay.addEventListener('click',closeSpotlight);
-  // Filter on input
-  input.addEventListener('input',()=>{
-    const q=input.value.toLowerCase().trim();
-    spotlightState.results=q?chats.filter(c=>c.title.toLowerCase().includes(q)):chats.slice();
-    spotlightState.selectedIndex=0;
-    renderSpotlightResults();
+  const input=$('spotlight-input'),results=$('spotlight-results');
+  $('spotlight-overlay').addEventListener('click',closeSpotlight);
+  results.addEventListener('click',event=>{
+    const option=event.target.closest('[role="option"]');
+    if(option)openSpotlightResult(Number(option.dataset.index));
   });
-  // Keyboard navigation
+  input.addEventListener('input',filterSpotlightResults);
   input.addEventListener('keydown',e=>{
+    if(e.isComposing)return;
     if(e.key==='Escape'){e.preventDefault();closeSpotlight();return;}
-    if(e.key==='ArrowDown'){
+    if(e.key==='Tab'){e.preventDefault();return;}
+    if(e.key==='ArrowDown'||e.key==='ArrowUp'){
       e.preventDefault();
-      if(spotlightState.results.length){
-        spotlightState.selectedIndex=(spotlightState.selectedIndex+1)%spotlightState.results.length;
+      const count=spotlightState.results.length;
+      if(count){
+        const step=e.key==='ArrowDown'?1:-1;
+        spotlightState.selectedIndex=(spotlightState.selectedIndex+step+count)%count;
         renderSpotlightResults();
-        scrollSpotlightToSelected();
-      }
-      return;
-    }
-    if(e.key==='ArrowUp'){
-      e.preventDefault();
-      if(spotlightState.results.length){
-        spotlightState.selectedIndex=(spotlightState.selectedIndex-1+spotlightState.results.length)%spotlightState.results.length;
-        renderSpotlightResults();
-        scrollSpotlightToSelected();
+        results.querySelector('.selected')?.scrollIntoView({block:'nearest'});
       }
       return;
     }
     if(e.key==='Enter'){
       e.preventDefault();
-      const sel=spotlightState.results[spotlightState.selectedIndex];
-      if(sel){closeSpotlight();openChat(sel.id);}
-      return;
+      openSpotlightResult(spotlightState.selectedIndex);
     }
   });
-}
-
-function scrollSpotlightToSelected(){
-  const resultsEl=$('spotlight-results');
-  if(!resultsEl)return;
-  const sel=resultsEl.querySelector('.spotlight-result.selected');
-  if(sel)sel.scrollIntoView({block:'nearest'});
 }
 
 // Settings Panel Functions
