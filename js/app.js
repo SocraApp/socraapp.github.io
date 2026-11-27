@@ -479,7 +479,7 @@ async function sendMessage(input){
       if(userMessage)showRetry(currentChat,userMessage.id,scope,route);
     }
   }finally{
-    hideLoadingIndicator(pending);
+    pending?.remove();
     isSending=false;
     syncSendButtons();
     renderQueued();
@@ -506,7 +506,7 @@ function showRetry(chat,turnId,scope,route){
     const pending=showLoadingIndicator();
     try{await completeTurn(chat,turnId,scope,route);row.remove();}
     catch(error){if(route===navigation)showToast(error.message,true);}
-    finally{hideLoadingIndicator(pending);isSending=retry.disabled=false;syncSendButtons();}
+    finally{pending.remove();isSending=retry.disabled=false;syncSendButtons();}
   },'board-button');
   row.append(retry);
   chatMessages.append(row);
@@ -621,30 +621,29 @@ function renderMessage(role,content,record={}){
 
 function showLoadingIndicator(){
   const el=document.createElement('div');el.className='ai-loading';
-  const infinity='M40 22 C33 14 28 9 20 9 C12 9 6 15 6 22 S12 35 20 35 C28 35 33 30 40 22 S52 9 60 9 C68 9 74 15 74 22 S68 35 60 35 C52 35 47 30 40 22 Z';
+  const infinity='M32 20 C24 10 20 6 16 6 A14 14 0 1 0 16 34 C20 34 24 30 32 20 S44 6 48 6 A14 14 0 1 1 48 34 C44 34 40 30 32 20 Z';
   el.innerHTML=`<div class="ai-loading-bubble">
-    <div class="ai-thinking-figure">
-      <svg viewBox="0 0 80 44" width="80" height="44" aria-hidden="true">
-        <path class="ai-thinking-track" d="${infinity}"/>
-        <path class="ai-thinking-pulse" d="${infinity}" pathLength="100"/>
-      </svg>
-      <button type="button" class="ai-thinking-control" aria-label="Reverse the thinking animation" aria-pressed="false" title="Reverse the animation"></button>
-    </div>
-    <span class="ai-loading-text" role="status">Socra is thinking…</span>
+    <svg class="ai-thinking-symbol" viewBox="0 0 64 40" width="64" height="40" aria-hidden="true" focusable="false">
+      <defs>
+        <linearGradient id="ai-thinking-highlight">
+          <stop stop-opacity="0"/>
+          <stop offset="0.5"/>
+          <stop offset="1" stop-opacity="0"/>
+        </linearGradient>
+        <mask id="ai-thinking-mask" maskUnits="userSpaceOnUse" x="0" y="0" width="64" height="40">
+          <path d="${infinity}" fill="none" stroke="white" stroke-width="2.75"/>
+        </mask>
+      </defs>
+      <path class="ai-thinking-track" d="${infinity}"/>
+      <g class="ai-thinking-glow">
+        <g mask="url(#ai-thinking-mask)">
+          <rect class="ai-thinking-sweep" x="-22" width="44" height="40" fill="url(#ai-thinking-highlight)"/>
+        </g>
+      </g>
+    </svg>
+    <span class="ai-loading-text" role="status">Socra is thinking</span>
   </div>`;
-  const control=el.querySelector('.ai-thinking-control');
-  control.addEventListener('click',()=>{
-    const reversing=el.classList.toggle('is-reversed');
-    control.setAttribute('aria-pressed',String(reversing));
-  });
   chatMessages.appendChild(el);chatMessages.scrollTop=chatMessages.scrollHeight;return el;
-}
-
-function hideLoadingIndicator(indicator){
-  if(!indicator)return;
-  const hadFocus=indicator.contains(document.activeElement);
-  indicator.remove();
-  if(hadFocus)composerInput.focus({preventScroll:true});
 }
 
 function boardTitle(row){return row.title==='Untitled Document'?'Untitled Whiteboard':row.title;}

@@ -914,29 +914,24 @@ img { max-width: 100%; height: auto; display: block; }
   padding: 8px 13px 8px 9px;
   max-width: 100%;
 }
-.ai-thinking-figure { position: relative; display: grid; place-items: center; min-height: 44px; color: var(--ink-muted); }
-.ai-thinking-figure svg { display: block; overflow: visible; }
-.ai-thinking-track, .ai-thinking-pulse { fill: none; stroke-linecap: round; }
-.ai-thinking-track { stroke: currentColor; stroke-width: 1.75; opacity: 0.55; }
-.ai-thinking-pulse {
-  stroke: var(--primary);
-  stroke-width: 2.75;
-  stroke-dasharray: 24 76;
+.ai-thinking-symbol { display: block; overflow: visible; pointer-events: none; }
+.ai-thinking-track { fill: none; stroke: var(--ink-muted); stroke-width: 2; opacity: 0.65; }
+.ai-thinking-symbol stop { stop-color: var(--primary); }
+.ai-thinking-glow {
   filter: drop-shadow(0 0 3px color-mix(in srgb, var(--primary) 65%, transparent))
           drop-shadow(0 0 6px color-mix(in srgb, var(--primary) 30%, transparent));
-  animation: thinking-path 2.2s linear infinite;
 }
-.ai-loading.is-reversed .ai-thinking-pulse { animation-direction: reverse; }
-.ai-thinking-control { position: absolute; inset: 0; cursor: pointer; border-radius: var(--r); }
-.ai-thinking-control:hover { background: var(--primary-06); }
-.ai-thinking-control:focus-visible { outline: 2px solid var(--primary); outline-offset: -2px; }
+.ai-thinking-sweep { animation: thinking-path 1.45s ease-in-out infinite alternate; }
 .ai-loading-text { font-size: var(--label); color: var(--ink); }
-@keyframes thinking-path { to { stroke-dashoffset: -100; } }
+@keyframes thinking-path {
+  from { transform: translateX(10px); }
+  to { transform: translateX(54px); }
+}
 
 @media (prefers-reduced-motion: reduce) {
-  .ai-loading, .ai-thinking-pulse { animation: none; }
-  .ai-thinking-pulse { stroke-dasharray: none; filter: none; stroke-width: 2; }
-  .ai-thinking-control { display: none; }
+  .ai-loading, .ai-thinking-sweep { animation: none; }
+  .ai-thinking-glow { display: none; }
+  .ai-thinking-track { stroke: var(--primary); opacity: 0.85; }
 }
 
 /* ============================================
