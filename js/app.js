@@ -100,6 +100,16 @@ async function init(){
   autoResizeComposer();
   checkMobile();
   window.addEventListener('resize',()=>{checkMobile();autoResizeComposer();});
+  document.addEventListener('visibilitychange',()=>{
+    if(document.visibilityState==='visible')requestAnimationFrame(()=>autoResizeComposer());
+  });
+  let chatWidth=chatPanel.clientWidth;
+  new ResizeObserver(()=>{
+    const width=chatPanel.clientWidth;
+    if(width===chatWidth)return;
+    chatWidth=width;
+    autoResizeComposer();
+  }).observe(chatPanel);
   // Close dropdown when clicking outside
   document.addEventListener('click',e=>{
     if(openDropdown&&!openDropdown.contains(e.target)&&!e.target.closest('.chat-item-menu-btn')){
@@ -368,6 +378,7 @@ async function openChat(chatId,skipPush=false,{showBoard=true,boardOnly=false}={
   if(!chat||board.editing&&!await board.finishEdit())return;
   const route=++navigation;
   opening=true;
+  sidebar.classList.remove('mobile-open');
   closeDocumentsViews();
   exitDocOnlyMode();
   documentsLink.classList.remove('active');
@@ -642,7 +653,6 @@ async function createWhiteboard(){
     ]);
     if(readError)throw readError;
     if(route===navigation){
-      if(!composerInput.value)composerInput.value=welcomeComposerInput.value;
       await mountWhiteboard(data,files,true);
       syncSendButtons();
     }
@@ -1010,12 +1020,12 @@ function setupEvents(){
   sendBtn.addEventListener('click',()=>sendMessage(composerInput));
   if(sendBtnAction)sendBtnAction.addEventListener('click',()=>sendMessage(composerInput));
   composerInput.addEventListener('keydown',e=>{if(e.key==='Enter'&&!e.shiftKey&&!e.isComposing){e.preventDefault();sendMessage(composerInput);}});
-  composerInput.addEventListener('input',()=>{autoResizeComposer();syncSendButtons();});
+  composerInput.addEventListener('input',()=>{autoResizeComposer(true);syncSendButtons();});
   // Welcome composer — same behavior, sends first message and switches to chat layout
   if(welcomeSendBtn)welcomeSendBtn.addEventListener('click',()=>sendMessage(welcomeComposerInput));
   if(welcomeComposerInput){
     welcomeComposerInput.addEventListener('keydown',e=>{if(e.key==='Enter'&&!e.shiftKey&&!e.isComposing){e.preventDefault();sendMessage(welcomeComposerInput);}});
-    welcomeComposerInput.addEventListener('input',()=>{autoResizeComposer();syncSendButtons();});
+    welcomeComposerInput.addEventListener('input',()=>{autoResizeComposer(true);syncSendButtons();});
   }
   workspaceBtn.addEventListener('click',createWhiteboard);
   const workspaceBtnAction=$('workspace-btn-action');
@@ -1098,36 +1108,36 @@ function setWelcomeMessage(){
 
 // Toggle between welcome layout (centered wordmark + compact composer) and chat layout (full-width bottom composer)
 function setWelcomeMode(active){
-  const leavingFocusedWelcome=document.activeElement===welcomeComposerInput;
+  const wasWelcome=chatPanel.classList.contains('welcome-active');
+  const previous=wasWelcome?welcomeComposerInput:composerInput;
+  const next=active?welcomeComposerInput:composerInput;
+  const transfer=previous!==next&&!!previous.value&&!next.value;
+  const selection=transfer?[previous.selectionStart,previous.selectionEnd,previous.selectionDirection]:null;
+  const leavingFocusedWelcome=!active&&document.activeElement===welcomeComposerInput;
+  if(transfer){
+    next.value=previous.value;
+    previous.value='';
+  }
   chatPanel.classList.toggle('welcome-active',active);
+  autoResizeComposer();
   if(active){
     chatMessages.scrollTop=0;
-    autoResizeComposer();
-    welcomeComposerInput.focus({preventScroll:true});
+    next.focus({preventScroll:true});
   }else if(leavingFocusedWelcome){
-    composerInput.focus({preventScroll:true});
+    next.focus({preventScroll:true});
   }
+  if(selection)next.setSelectionRange(...selection);
 }
 
-function autoResizeComposer(){
-  if(CSS.supports('field-sizing: content'))return;
-  const resize=el=>{
-    if(!el?.getClientRects().length)return;
-    // Reset height so scrollHeight reflects the natural content height
-    el.style.height='auto';
-    // Clamp to [32, 120]. 32px matches the send button height so they sit
-    // inline on a single empty line. line-height is 32px so one line = 32px.
-    const sh=Math.max(el.scrollHeight,32),max=120;
-    if(sh>max){
-      el.style.height=max+'px';
-      el.style.overflowY='auto';
-    }else{
-      el.style.height=sh+'px';
-      el.style.overflowY='hidden';
-    }
-  };
-  resize(composerInput);
-  resize(welcomeComposerInput);
+function autoResizeComposer(keepEndVisible=false){
+  const input=chatPanel.classList.contains('welcome-active')?welcomeComposerInput:composerInput;
+  if(!input.getClientRects().length)return;
+  const scrollTop=input.scrollTop;
+  input.style.height='32px';
+  const height=input.scrollHeight;
+  input.style.height=Math.min(120,Math.max(32,height))+'px';
+  input.style.overflowY=height>120?'auto':'hidden';
+  if(height>120)input.scrollTop=keepEndVisible&&input.selectionEnd===input.value.length?height:scrollTop;
 }
 function escapeHtml(t){const d=document.createElement('div');d.textContent=t;return d.innerHTML;}
 function showToast(msg,isErr=false){const t=document.createElement('div');t.className='toast'+(isErr?' error':'');t.textContent=msg;toastContainer.appendChild(t);setTimeout(()=>{t.style.opacity='0';t.style.transform='translateX(20px)';t.style.transition='all 0.3s';setTimeout(()=>t.remove(),300);},4000);}

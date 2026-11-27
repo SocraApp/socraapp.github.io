@@ -314,13 +314,6 @@
 .composer-input, .welcome-composer-input {
   min-inline-size: 0;
   caret-color: var(--ink);
-  -webkit-text-fill-color: currentColor;
-}
-@supports (field-sizing: content) {
-  .composer-input, .welcome-composer-input {
-    field-sizing: content;
-    overflow-y: auto;
-  }
 }
 
 .board-card-grip { display: flex; align-items: center; gap: 5px; }
