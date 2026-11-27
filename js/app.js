@@ -621,25 +621,11 @@ function renderMessage(role,content,record={}){
 
 function showLoadingIndicator(){
   const el=document.createElement('div');el.className='ai-loading';
-  const infinity='M32 20 C24 10 20 6 16 6 A14 14 0 1 0 16 34 C20 34 24 30 32 20 S44 6 48 6 A14 14 0 1 1 48 34 C44 34 40 30 32 20 Z';
+  const infinity='M16 6 A14 14 0 1 0 16 34 C20 34 24 30 32 20 S44 6 48 6 A14 14 0 1 1 48 34 C44 34 40 30 32 20 S20 6 16 6 Z';
   el.innerHTML=`<div class="ai-loading-bubble">
     <svg class="ai-thinking-symbol" viewBox="0 0 64 40" width="64" height="40" aria-hidden="true" focusable="false">
-      <defs>
-        <linearGradient id="ai-thinking-highlight">
-          <stop stop-opacity="0"/>
-          <stop offset="0.5"/>
-          <stop offset="1" stop-opacity="0"/>
-        </linearGradient>
-        <mask id="ai-thinking-mask" maskUnits="userSpaceOnUse" x="0" y="0" width="64" height="40">
-          <path d="${infinity}" fill="none" stroke="white" stroke-width="2.75"/>
-        </mask>
-      </defs>
       <path class="ai-thinking-track" d="${infinity}"/>
-      <g class="ai-thinking-glow">
-        <g mask="url(#ai-thinking-mask)">
-          <rect class="ai-thinking-sweep" x="-22" width="44" height="40" fill="url(#ai-thinking-highlight)"/>
-        </g>
-      </g>
+      <path class="ai-thinking-glow" d="${infinity}" pathLength="100"/>
     </svg>
     <span class="ai-loading-text" role="status">Socra is thinking</span>
   </div>`;

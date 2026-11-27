@@ -916,22 +916,28 @@ img { max-width: 100%; height: auto; display: block; }
 }
 .ai-thinking-symbol { display: block; overflow: visible; pointer-events: none; }
 .ai-thinking-track { fill: none; stroke: var(--ink-muted); stroke-width: 2; opacity: 0.65; }
-.ai-thinking-symbol stop { stop-color: var(--primary); }
 .ai-thinking-glow {
-  filter: drop-shadow(0 0 3px color-mix(in srgb, var(--primary) 65%, transparent))
-          drop-shadow(0 0 6px color-mix(in srgb, var(--primary) 30%, transparent));
+  color: #285fc7;
+  fill: none;
+  stroke: currentColor;
+  stroke-width: 2.75;
+  stroke-dasharray: 18 82;
+  filter: drop-shadow(0 0 2px currentColor)
+          drop-shadow(0 0 5px color-mix(in srgb, currentColor 45%, transparent));
+  animation: thinking-path 2s linear infinite;
 }
-.ai-thinking-sweep { animation: thinking-path 1.45s ease-in-out infinite alternate; }
+[data-theme="dark"] .ai-thinking-glow { color: #78b3ff; }
 .ai-loading-text { font-size: var(--label); color: var(--ink); }
-@keyframes thinking-path {
-  from { transform: translateX(10px); }
-  to { transform: translateX(54px); }
-}
+@keyframes thinking-path { to { stroke-dashoffset: -100; } }
 
 @media (prefers-reduced-motion: reduce) {
-  .ai-loading, .ai-thinking-sweep { animation: none; }
-  .ai-thinking-glow { display: none; }
-  .ai-thinking-track { stroke: var(--primary); opacity: 0.85; }
+  .ai-loading { animation: none; }
+  /* Keep the reply activity visible with a slower, softer trace. */
+  .ai-thinking-glow {
+    animation-duration: 6s !important;
+    animation-iteration-count: infinite !important;
+    filter: drop-shadow(0 0 2px color-mix(in srgb, currentColor 50%, transparent));
+  }
 }
 
 /* ============================================
