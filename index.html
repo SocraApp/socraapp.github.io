@@ -3,119 +3,181 @@
 <head>
   <meta charset="UTF-8">
   <meta name="viewport" content="width=device-width, initial-scale=1.0">
-  <title>Socra</title>
-  <link rel="icon" type="image/x-icon" href="/assets/favicon.ico">
-  <link rel="icon" type="image/png" sizes="16x16" href="/assets/favicon-16.png">
-  <link rel="icon" type="image/png" sizes="32x32" href="/assets/favicon-32.png">
-  <link rel="icon" type="image/png" sizes="64x64" href="/assets/favicon-64.png">
-  <link rel="apple-touch-icon" sizes="180x180" href="/assets/apple-touch-icon.png">
-  <link rel="stylesheet" href="/css/style.css">
-  <script src="/js/theme.js"></script>
-</head>
-<body>
-  <nav class="nav" id="nav">
-    <a href="/index.html" class="nav-logo"><img src="/assets/small-logo.png" alt="Socra"></a>
-    <div class="nav-links">
-      <a href="index.html" class="nav-link active">Home</a>
-      <a href="pricing.html" class="nav-link">Pricing</a>
-      <a href="auth.html" class="btn btn-primary" id="nav-cta">Get Started</a>
-    </div>
-  </nav>
-  <section class="hero">
-    <div class="hero-bg"></div>
-    <div class="hero-float hero-float-1"></div>
-    <div class="hero-float hero-float-2"></div>
-    <div class="hero-float hero-float-3"></div>
-    <div class="hero-content">
-      <div class="hero-badge">The Socratic AI</div>
-      <h1>Don't Let AI <span class="accent">Think</span> For You</h1>
-      <p class="hero-sub">Conventional AI hands you answers on a silver platter. Socra guides you to discover them yourself — because the mind that reasons grows stronger, while the mind that is fed grows dependent.</p>
-      <div class="hero-actions">
-        <a href="auth.html" class="btn btn-gold btn-large">Start Your Socratic Journey</a>
-        <a href="pricing.html" class="btn btn-outline btn-large">See Plans</a>
-      </div>
-    </div>
-  </section>
-  <section class="section section-alt">
-    <div class="section-container">
-      <div class="section-header">
-        <h2>A Different Kind of Intelligence</h2>
-        <p>Most AI tools optimize for speed. Socra optimizes for understanding.</p>
-        <div class="gold-line"></div>
-      </div>
-      <div class="comparison-grid">
-        <div class="comparison-card conventional">
-          <h3>Conventional AI</h3>
-          <ul class="comparison-list">
-            <li><span class="icon cross">&#10005;</span><span>Delivers complete answers instantly, bypassing your reasoning</span></li>
-            <li><span class="icon cross">&#10005;</span><span>Creates dependency — the more you use it, the less you think</span></li>
-            <li><span class="icon cross">&#10005;</span><span>No insight into your cognitive growth or reasoning patterns</span></li>
-            <li><span class="icon cross">&#10005;</span><span>Encourages copy-paste workflows that erode comprehension</span></li>
-            <li><span class="icon cross">&#10005;</span><span>Measures success by how quickly it solves your problems</span></li>
-          </ul>
-        </div>
-        <div class="comparison-card socratic">
-          <h3>Socratic AI</h3>
-          <ul class="comparison-list">
-            <li><span class="icon check">&#10003;</span><span>Guides you through reasoning steps so you arrive at answers yourself</span></li>
-            <li><span class="icon check">&#10003;</span><span>Builds independence — the more you use it, the sharper you become</span></li>
-            <li><span class="icon check">&#10003;</span><span>Tracks cognitive growth with a personalized portfolio of metrics</span></li>
-            <li><span class="icon check">&#10003;</span><span>Encourages productive struggle that deepens true understanding</span></li>
-            <li><span class="icon check">&#10003;</span><span>Measures success by how much your thinking improves</span></li>
-          </ul>
-        </div>
-      </div>
-    </div>
-  </section>
-  <section class="section">
-    <div class="section-container">
-      <div class="section-header">
-        <h2>Built for Thinkers</h2>
-        <p>Every feature in Socra is designed to strengthen your mind, not replace it.</p>
-        <div class="gold-line"></div>
-      </div>
-      <div class="features-grid">
-        <div class="feature-card"><div class="feature-icon">?</div><h3>Socratic Guidance</h3><p>Rather than giving you direct answers, Socra asks the right questions. Each interaction moves you forward by exactly one reasoning step, building your capacity to think independently.</p></div>
-        <div class="feature-card"><div class="feature-icon" style="background:var(--gold-10);color:var(--gold-dark);">&#9998;</div><h3>Workspace Documents</h3><p>A live Markdown editor sits alongside every conversation. Capture insights, structure your reasoning, and build a personal knowledge base as you think through problems.</p></div>
-        <div class="feature-card"><div class="feature-icon">&#9670;</div><h3>Cognitive Portfolio</h3><p>Track your intellectual growth over time. Socra measures reasoning quality, logical consistency, originality, and more — giving you a mirror into how your thinking evolves.</p></div>
-        <div class="feature-card"><div class="feature-icon" style="background:var(--gold-10);color:var(--gold-dark);">&#9881;</div><h3>Adaptive Difficulty</h3><p>Socra reads your frustration level and adjusts its challenge accordingly. When you are comfortable, it pushes harder. When you struggle, it offers just enough guidance.</p></div>
-        <div class="feature-card"><div class="feature-icon">&#9776;</div><h3>Domain Awareness</h3><p>Whether you are working through mathematics, programming, writing, or scientific reasoning, Socra adapts its Socratic approach to the specific demands of each discipline.</p></div>
-        <div class="feature-card"><div class="feature-icon" style="background:var(--gold-10);color:var(--gold-dark);">&#9733;</div><h3>Active Thought Highlighting</h3><p>See exactly where your reasoning is active. Socra highlights the current line of thought with a visual indicator, so you always know what to focus on next.</p></div>
-      </div>
-    </div>
-  </section>
-  <section class="cta-section">
-    <h2>Ready to Think Again?</h2>
-    <p>Join the movement to reclaim critical thinking. Your mind is your greatest asset — train it, don't outsource it.</p>
-    <a href="auth.html" class="btn btn-gold btn-large">Begin Your Socratic Journey</a>
-  </section>
-  <footer class="footer"><p>&copy; 2025 Socra. Restoring critical thinking, one question at a time.</p></footer>
-  <script src="https://cdn.jsdelivr.net/npm/@supabase/supabase-js@2"></script>
-  <script src="/js/supabase-client.js"></script>
-  <script>
-    window.addEventListener('scroll',()=>{document.getElementById('nav').classList.toggle('scrolled',window.scrollY>20)});
-    async function initIndex(){
-      if(!sb)return;
-      try{
-        const{data:{session}}=await sb.auth.getSession();
-        if(session){
-          const c=document.getElementById('nav-cta');
-          c.textContent='Open App';
-          c.href='/app.html';
-          // Load and apply dark mode preference
-          try{
-            const{data:profile}=await sb.from('profiles').select('dark_mode').eq('id',session.user.id).single();
-            if(profile?.dark_mode){
-              document.documentElement.setAttribute('data-theme','dark');
-            }
-          }catch(e){}
-        }
-      }catch(e){}
-    }
-    // Try immediately if sb is already available
-    if(window.sb){initIndex();}
-    // Also listen for the supabase-ready event (in case CDN was slow)
-    window.addEventListener('supabase-ready',initIndex);
+  <meta name="description" content="Socra is the AI that strengthens your thinking. Question deeper. Reason clearer. Think for yourself.">
+  <meta name="theme-color" content="#121110">
+  <title>Socra — Keep Thinking</title>
+  <link rel="icon" href="/assets/favicon.ico">
+  <link rel="apple-touch-icon" href="/assets/apple-touch-icon.png">
+  <link rel="preconnect" href="https://fonts.googleapis.com">
+  <link rel="preconnect" href="https://fonts.gstatic.com" crossorigin>
+  <link rel="stylesheet" href="https://fonts.googleapis.com/css2?family=DM+Sans:wght@400;500;600;700&family=STIX+Two+Text:ital,wght@0,400;0,500;0,600;1,400&display=swap">
+  <link rel="stylesheet" href="https://cdnjs.cloudflare.com/ajax/libs/font-awesome/6.7.2/css/all.min.css">
+  <link rel="stylesheet" href="/css/home.css">
+  <script type="importmap">
+    { "imports": { "three": "https://cdn.jsdelivr.net/npm/three@0.180.0/build/three.module.js", "three/addons/": "https://cdn.jsdelivr.net/npm/three@0.180.0/examples/jsm/" } }
   </script>
+  <script type="module" src="/js/home.js"></script>
+</head>
+<body class="landing">
+  <a class="skip-link" href="#main">Skip to content</a>
+  <header class="site-header" data-tone="dark">
+    <nav class="site-nav" aria-label="Main">
+      <a class="wordmark" href="/" aria-label="Socra home">
+        <img src="/assets/inverted-small-logo.png" alt="" width="40" height="40">
+        <img src="/assets/inverted-text-logo.png" alt="" width="82" height="20">
+      </a>
+      <a class="pill nav-cta" href="/auth.html">Get Started</a>
+    </nav>
+  </header>
+
+  <main id="main">
+    <section class="hero chapter" id="hero" aria-labelledby="hero-title">
+      <div class="hero-view scene">
+        <div class="sculpture hero-sculpture" data-sculpture="thinker" aria-hidden="true">
+          <img src="/assets/home/thinker.webp" alt="" fetchpriority="high" width="1050" height="1180">
+        </div>
+        <div class="hero-copy page-width">
+          <h1 id="hero-title">Don’t let AI<br>think for you.</h1>
+          <p>Socra, the AI that<br class="desktop-break"> strengthens your thinking.</p>
+          <a class="pill" href="#museum">Begin the journey <i class="fa-solid fa-arrow-right" aria-hidden="true"></i></a>
+        </div>
+        <a class="scroll-cue" href="#museum" aria-label="Continue to the museum"><i class="fa-solid fa-chevron-down" aria-hidden="true"></i></a>
+      </div>
+    </section>
+
+    <section class="museum chapter" id="museum" aria-labelledby="museum-title">
+      <div class="museum-view scene">
+        <div class="gallery-frame">
+          <img class="gallery-photo" src="/assets/home/gallery.webp" alt="" width="1920" height="1280" decoding="async">
+          <div class="museum-claim">
+            <h2 id="museum-title"><span class="claim-line">Technology<br>makes our lives</span><em class="paper claim-paper">better.</em></h2>
+          </div>
+        </div>
+        <div class="closeup">
+          <div class="questions">
+            <span class="paper closeup-paper" aria-hidden="true">better.</span>
+            <div class="question question-one"><span>For whom?</span></div>
+            <div class="question question-two"><span>By what<br>measure?</span></div>
+            <div class="question question-three"><span>At what<br>cost?</span></div>
+            <div class="question question-four"><span>Compared<br>to what?</span></div>
+            <svg class="question-arrows" viewBox="0 0 800 430" preserveAspectRatio="none" aria-hidden="true">
+              <g><path pathLength="1" d="M100 65 C164 65 237 70 286 153"/><path d="m274 148 12 5 -2 -13"/></g>
+              <g><path pathLength="1" d="M699 74 C626 67 568 81 514 153"/><path d="m514 140 0 13 13 -4"/></g>
+              <g><path pathLength="1" d="M128 358 C167 319 201 298 266 280"/><path d="m254 277 12 3 -8 10"/></g>
+              <g><path pathLength="1" d="M668 359 C636 318 592 294 534 280"/><path d="m545 277 -11 3 8 10"/></g>
+            </svg>
+          </div>
+        </div>
+      </div>
+    </section>
+
+    <section class="answer chapter" id="answer" aria-label="A conventional AI answer">
+      <div class="answer-view scene">
+        <div class="answer-layout">
+          <div class="chat-prompt">
+            <i class="fa-regular fa-user" aria-hidden="true"></i>
+            <span class="visually-hidden">Is technology making our lives better?</span>
+            <span class="prompt-type" aria-hidden="true">Is technology making our lives better?</span>
+          </div>
+          <article class="chat-stack">
+            <div class="chat-card">
+              <div class="chat-byline"><i class="fa-solid fa-asterisk" aria-hidden="true"></i> AI</div>
+              <div class="visually-hidden">
+                <h2>Yes, technology is largely making our lives better.</h2>
+                <p>It improves convenience, productivity, healthcare, education, and communication. It helps us solve complex problems, connects people globally, and creates new opportunities for a higher quality of life.</p>
+              </div>
+              <div class="chat-stream" aria-hidden="true">
+                <strong class="answer-lead">Yes, technology is largely making our lives better.</strong>
+                <p class="answer-body">It improves convenience, productivity, healthcare, education, and communication. It helps us solve complex problems, connects people globally, and creates new opportunities for a higher quality of life.</p>
+              </div>
+              <div class="stream-lines" aria-hidden="true"><span></span><span></span><span></span></div>
+            </div>
+          </article>
+        </div>
+      </div>
+    </section>
+
+    <section class="reflection chapter" id="reflection" aria-labelledby="reflection-title">
+      <div class="reflection-view scene">
+        <div class="window-light" aria-hidden="true"><div></div><div></div></div>
+        <div class="reflection-copy">
+          <h2 id="reflection-title">Your turn.</h2>
+          <p>What do you think?</p>
+          <div class="reflection-prompt">
+            <span class="visually-hidden">If AI does the thinking for us, when do we practise thinking for ourselves?</span>
+            <span class="reflection-type" aria-hidden="true">If AI does the thinking for us, when do we practise thinking for ourselves?</span>
+            <a href="#comparison" aria-label="Continue to the comparison"><i class="fa-solid fa-arrow-right" aria-hidden="true"></i></a>
+          </div>
+        </div>
+      </div>
+    </section>
+
+    <section class="comparison chapter" id="comparison" aria-label="Conventional AI and Socra">
+      <div class="comparison-view scene">
+        <div class="comparison-pair">
+          <article class="compare-card conventional">
+            <h2>Conventional AI</h2>
+            <p><i class="fa-solid fa-magnifying-glass" aria-hidden="true"></i>Is technology making our lives better?</p>
+            <p><i class="fa-solid fa-wand-magic-sparkles" aria-hidden="true"></i>Yes, it is. Technology improves convenience, productivity, healthcare, education, and more…</p>
+          </article>
+          <article class="compare-card socratic">
+            <h2><span class="wordmark"><img src="/assets/inverted-small-logo.png" alt="" width="38" height="38"><img src="/assets/inverted-text-logo.png" alt="Socra" width="82" height="20"></span></h2>
+            <p><i class="fa-solid fa-magnifying-glass" aria-hidden="true"></i>Is technology making our lives better?</p>
+            <p><i class="fa-regular fa-comment-dots" aria-hidden="true"></i>What do you mean by “better”?</p>
+            <p><i class="fa-regular fa-comment-dots" aria-hidden="true"></i>Better for individuals, society, or both?</p>
+            <p><i class="fa-regular fa-comment-dots" aria-hidden="true"></i>What trade-offs should we consider?</p>
+          </article>
+          <div class="impact" aria-hidden="true"></div>
+        </div>
+      </div>
+    </section>
+
+    <section class="workspace chapter" id="workspace" aria-labelledby="workspace-title">
+      <div class="workspace-view scene">
+        <div class="workspace-layout page-width">
+          <div class="workspace-sidebar">
+            <h2 id="workspace-title">Inside Socra</h2>
+            <div class="workspace-tabs" aria-label="Socra features">
+              <button type="button" id="tab-chat"><i class="fa-regular fa-comment" aria-hidden="true"></i> Chat</button>
+              <button type="button" id="tab-workspace"><i class="fa-solid fa-layer-group" aria-hidden="true"></i> Workspace</button>
+              <button type="button" id="tab-growth"><i class="fa-solid fa-chart-simple" aria-hidden="true"></i> Growth</button>
+            </div>
+          </div>
+          <div class="workspace-panels">
+            <figure id="panel-chat">
+              <img src="/assets/home/chat.webp" alt="Socra chat exploring why students often memorise content rather than understand it." width="1919" height="1079" loading="lazy" decoding="async">
+              <figcaption>Work through an idea one question at a time.</figcaption>
+            </figure>
+            <figure id="panel-workspace">
+              <img src="/assets/home/workspace.webp" alt="A Socra whiteboard with notes, connecting arrows, an interactive graph, and a thinking document." width="1919" height="1079" loading="lazy" decoding="async">
+              <figcaption>Put your reasoning on the whiteboard and see how the pieces connect.</figcaption>
+            </figure>
+            <figure id="panel-growth">
+              <img src="/assets/home/growth.webp" alt="Socra’s Cognitive Growth Dashboard showing reasoning metrics and their progress over time." width="1919" height="1079" loading="lazy" decoding="async">
+              <figcaption>See how your reasoning develops over time.</figcaption>
+            </figure>
+          </div>
+        </div>
+      </div>
+    </section>
+
+    <section class="closing chapter" id="closing" aria-labelledby="closing-title">
+      <div class="closing-view scene">
+        <img class="closing-photo" src="/assets/home/closing.webp" alt="" width="1672" height="941" fetchpriority="low" decoding="async">
+        <div class="closing-copy page-width">
+          <h2 id="closing-title">A space for<br>independent<br>thought.</h2>
+          <p>Question deeper. Reason clearer.<br>Think for yourself.</p>
+          <a class="pill" href="/auth.html">Start your Socratic journey <i class="fa-solid fa-arrow-right" aria-hidden="true"></i></a>
+        </div>
+        <details class="artwork-credits" id="artwork-credits">
+          <summary>Artwork credits</summary>
+          <p><a href="https://commons.wikimedia.org/wiki/File:Scan_the_World_-_The_Thinker_(Auguste_Rodin).stl">The Thinker, scanned by Scan the World</a>, cropped, remeshed and rendered in marble. The 404 variant adds gold inlays.</p>
+          <p><a href="https://commons.wikimedia.org/wiki/File:Munich_Glyptothek,_Roman_Period_Room.jpg">Roman Period Room, photographed by Simone Lippolis</a>, resized and colour-graded.</p>
+          <p>These adaptations are licensed under <a href="https://creativecommons.org/licenses/by-sa/4.0/">CC BY-SA 4.0</a>.</p>
+        </details>
+      </div>
+    </section>
+  </main>
+  <div class="cinema-cursor" aria-hidden="true"></div>
 </body>
 </html>
