@@ -1,85 +1,126 @@
 import * as THREE from 'three';
-import { GLTFLoader } from 'three/addons/loaders/GLTFLoader.js';
-import { MeshoptDecoder } from 'three/addons/libs/meshopt_decoder.module.js';
-import { RoomEnvironment } from 'three/addons/environments/RoomEnvironment.js';
 
-export async function mountSculpture(container, motion) {
-  const renderer = new THREE.WebGLRenderer({ alpha: true, antialias: true });
-  const scene = new THREE.Scene();
-  const camera = new THREE.OrthographicCamera(-1, 1, 1, -1, .1, 16);
-  const repaired = container.dataset.sculpture === 'kintsugi';
+const vertex = /* glsl */ `
+uniform sampler2D uDepth;
+uniform vec2 uShift;
+uniform vec2 uCrop;
+uniform vec2 uOrigin;
+varying vec2 vPhoto;
 
-  renderer.setClearColor(0, 0);
-  renderer.setPixelRatio(Math.min(devicePixelRatio, 1.65));
-  renderer.toneMapping = THREE.ACESFilmicToneMapping;
-  renderer.toneMappingExposure = .91;
+void main() {
+  vPhoto = uOrigin + uv * uCrop;
+  float z = pow(texture2D(uDepth, vPhoto).r, 1.25);
+  vec2 relief = position.xy * (1.018 + .023 * z) + uShift * (.96 * z - .08);
+  gl_Position = vec4(relief, .44 - z * .82, 1.);
+}
+`;
+
+const fragment = /* glsl */ `
+uniform sampler2D uPhoto;
+uniform sampler2D uGold;
+uniform float uGlow;
+varying vec2 vPhoto;
+
+void main() {
+  vec3 color = texture2D(uPhoto, vPhoto).rgb;
+  float light = texture2D(uGold, vPhoto).a * uGlow;
+  color += vec3(1., .34, .051) * light;
+  gl_FragColor = vec4(color, 1.);
+  #include <colorspace_fragment>
+}
+`;
+
+export async function mountDepthCamera(container, motion) {
+  const renderer = new THREE.WebGLRenderer({ antialias: true, powerPreference: 'default' });
+  renderer.setPixelRatio(Math.min(devicePixelRatio, 1.55));
+  renderer.setClearColor(0x121110);
+  renderer.domElement.className = 'depth-camera';
   renderer.domElement.setAttribute('aria-hidden', 'true');
 
-  let model;
+  const poster = container.querySelector('img');
+  const gold = container.querySelector('.fault-glow');
+  const loader = new THREE.TextureLoader();
+  const neutral = new THREE.DataTexture(new Uint8Array([0, 0, 0, 0]), 1, 1);
+  neutral.needsUpdate = true;
+
+  let textures;
   try {
-    const loader = new GLTFLoader().setMeshoptDecoder(MeshoptDecoder);
-    model = (await loader.loadAsync(`/assets/home/${container.dataset.sculpture}.glb`)).scene;
+    textures = await Promise.all([
+      loader.loadAsync(poster.currentSrc || poster.src),
+      loader.loadAsync(container.dataset.depth),
+      gold ? loader.loadAsync(gold.currentSrc || gold.src) : neutral
+    ]);
   } catch (error) {
     renderer.dispose();
     throw error;
   }
+  const [photo, depth, goldMask] = textures;
+  photo.colorSpace = THREE.SRGBColorSpace;
+  photo.anisotropy = Math.min(4, renderer.capabilities.getMaxAnisotropy());
+  const scene = new THREE.Scene();
+  const camera = new THREE.Camera();
+  const target = new THREE.Vector2();
+  const shift = new THREE.Vector2();
+  const material = new THREE.ShaderMaterial({
+    uniforms: {
+      uPhoto: { value: photo },
+      uDepth: { value: depth },
+      uGold: { value: goldMask },
+      uGlow: { value: 0 },
+      uShift: { value: shift },
+      uCrop: { value: new THREE.Vector2(1, 1) },
+      uOrigin: { value: new THREE.Vector2() }
+    },
+    vertexShader: vertex,
+    fragmentShader: fragment
+  });
+  const sheet = new THREE.Mesh(new THREE.PlaneGeometry(2, 2, 144, 84), material);
+  sheet.frustumCulled = false;
+  scene.add(sheet);
+  container.prepend(renderer.domElement);
 
-  if (repaired) {
-    const generator = new THREE.PMREMGenerator(renderer);
-    const room = new RoomEnvironment();
-    scene.environment = generator.fromScene(room, .05).texture;
-    scene.environmentIntensity = .31;
-    room.dispose();
-    generator.dispose();
-  }
-
-  const key = new THREE.DirectionalLight(repaired ? 0xffdfb8 : 0xffebd9, 2.2);
-  key.position.set(-1.62, 2.2, 1.55);
-  const rim = new THREE.DirectionalLight(0xe4ebff, 1.08);
-  rim.position.set(1.3, 1.7, -.15);
-  const fill = new THREE.HemisphereLight(0xe7e3dc, 0x515057, .44);
-  scene.add(model, key, rim, fill);
-
-  const posterHeight = .97;
-  const posterRatio = 1050 / 1180;
-  let visible = true;
+  let task = 0;
+  let present = true;
   let lost = false;
-  let requested = false;
+  let last = performance.now();
 
-  function render() {
-    requested = false;
-    if (!visible || !motion.matches || lost) return;
+  function render(now) {
+    task = 0;
+    if (!present || lost || !motion.matches || document.hidden) return;
+    const damping = 1 - Math.exp(-Math.min(now - last, 32) / 90);
+    last = now;
+    shift.lerp(target, damping);
+    if (gold) {
+      const wave = (1 - Math.cos(now * .0015)) * .5;
+      const flicker = .5 + .5 * Math.cos(now * .0043 + 1.6 * Math.sin(now * .002));
+      material.uniforms.uGlow.value = .13 + wave * .58 + wave * flicker * .25;
+    }
     renderer.render(scene, camera);
     container.setAttribute('data-live', '');
+    if (gold || shift.distanceToSquared(target) > .0000001) requestFrame();
   }
 
-  function requestRender() {
-    if (requested || !visible || lost) return;
-    requested = true;
-    requestAnimationFrame(render);
+  function requestFrame() {
+    if (!task && present && !lost && motion.matches && !document.hidden) task = requestAnimationFrame(render);
   }
 
   function resize() {
     const { clientWidth: width, clientHeight: height } = container;
     if (!width || !height) return;
-    const ratio = width / height;
-    const viewHeight = posterHeight * Math.max(1, posterRatio / ratio);
-    const viewWidth = ratio * viewHeight;
-    camera.left = -viewWidth + posterHeight * posterRatio / 2;
-    camera.right = posterHeight * posterRatio / 2;
-    camera.bottom = -posterHeight / 2;
-    camera.top = viewHeight - posterHeight / 2;
-    camera.position.z = 4;
-    camera.updateProjectionMatrix();
+    const aspect = photo.image.width / photo.image.height;
+    const fullWidth = Math.max(width, height * aspect);
+    const fullHeight = fullWidth / aspect;
+    const crop = material.uniforms.uCrop.value.set(width / fullWidth, height / fullHeight);
+    const position = Number(getComputedStyle(container).getPropertyValue('--plate-position'));
+    material.uniforms.uOrigin.value.set((1 - crop.x) * position, (1 - crop.y) * .5);
     renderer.setSize(width, height, false);
-    requestRender();
+    requestFrame();
   }
 
-  container.append(renderer.domElement);
   new ResizeObserver(resize).observe(container);
   new IntersectionObserver(([entry]) => {
-    visible = entry.isIntersecting;
-    requestRender();
+    present = entry.isIntersecting;
+    requestFrame();
   }).observe(container);
   resize();
 
@@ -90,18 +131,22 @@ export async function mountSculpture(container, motion) {
   });
   renderer.domElement.addEventListener('webglcontextrestored', () => {
     lost = false;
-    requestRender();
+    requestFrame();
   });
 
   window.addEventListener('pointermove', event => {
-    if (event.pointerType !== 'mouse' || !motion.matches || !visible) return;
-    model.rotation.y = (event.clientX / innerWidth - .5) * .12;
-    model.rotation.x = (event.clientY / innerHeight - .5) * .06;
-    requestRender();
+    if (event.pointerType !== 'mouse' || !present) return;
+    target.set((event.clientX / innerWidth - .5) * -.052, (event.clientY / innerHeight - .5) * .030);
+    requestFrame();
   }, { passive: true });
 
+  document.documentElement.addEventListener('pointerleave', () => {
+    target.set(0, 0);
+    requestFrame();
+  });
+  document.addEventListener('visibilitychange', requestFrame);
   motion.addEventListener('change', () => {
-    if (motion.matches) requestRender();
+    if (motion.matches) requestFrame();
     else container.removeAttribute('data-live');
   });
 }

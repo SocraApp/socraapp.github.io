@@ -1,48 +1,21 @@
+import { mountCollision, mountCursor, mountFractureEmbers } from './home-effects.js';
+
 const body = document.body;
 const header = document.querySelector('.site-header');
-const cursor = document.querySelector('.cinema-cursor');
 const motion = matchMedia('(prefers-reduced-motion: no-preference)');
-const finePointer = matchMedia('(any-hover: hover) and (any-pointer: fine)');
 const roomForStickyScenes = matchMedia('(min-height: 551px), (orientation: portrait)');
 const clamp = value => Math.max(0, Math.min(1, value));
 const range = (value, from, to) => clamp((value - from) / (to - from));
 const smooth = value => value * value * (3 - 2 * value);
+const easeOut = value => 1 - (1 - value) ** 3;
 const mix = (from, to, amount) => from + (to - from) * amount;
 
-let toneAt = () => 'dark';
-let cursorPoint;
-
-function updateCursor() {
-  if (!cursorPoint || !motion.matches || !finePointer.matches) return;
-  const { x, y } = cursorPoint;
-  const target = document.elementFromPoint(x, y);
-  const control = target?.closest('a, button, summary');
-  const opposite = header.dataset.tone === 'dark' ? 'light' : 'dark';
-  let tone = toneAt(y);
-  if (control?.matches('.nav-cta')) tone = opposite;
-  else if (control?.matches('.pill') || target?.closest('.museum-claim')) tone = 'light';
-  else if (target?.closest('.socratic, .artwork-credits')) tone = 'dark';
-  cursor.style.transform = `translate3d(${x}px, ${y}px, 0)`;
-  cursor.dataset.tone = tone;
-  cursor.toggleAttribute('data-link', Boolean(control));
+function setStyle(element, property, value) {
+  const string = String(value);
+  if (element.style.getPropertyValue(property) !== string) element.style.setProperty(property, string);
 }
 
-window.addEventListener('pointermove', event => {
-  if (event.pointerType !== 'mouse' || !motion.matches || !finePointer.matches) return;
-  cursorPoint = { x: event.clientX, y: event.clientY };
-  updateCursor();
-  body.classList.add('custom-cursor');
-}, { passive: true });
-
-function hideCursor() {
-  cursorPoint = undefined;
-  body.classList.remove('custom-cursor');
-}
-
-document.documentElement.addEventListener('pointerleave', hideCursor);
-window.addEventListener('blur', hideCursor);
-motion.addEventListener('change', hideCursor);
-finePointer.addEventListener('change', hideCursor);
+mountCursor(document.querySelector('.cinema-cursor'), motion);
 
 function setupTabs() {
   const list = document.querySelector('.workspace-tabs');
@@ -105,8 +78,13 @@ function setupStory() {
   const hero = document.querySelector('.hero');
   const museum = document.querySelector('.museum');
   const gallery = museum.querySelector('.gallery-frame');
+  const galleryPhoto = gallery.querySelector('.gallery-photo img');
   const claimPaper = gallery.querySelector('.claim-paper');
   const closeupPaper = museum.querySelector('.closeup-paper');
+  const questions = museum.querySelector('.questions');
+  const labels = [...questions.querySelectorAll('.question')];
+  const arrowsSvg = questions.querySelector('svg');
+  const arrows = [...arrowsSvg.querySelectorAll('g')];
   const answer = document.querySelector('.answer');
   const prompt = answer.querySelector('.prompt-type');
   const lead = answer.querySelector('.answer-lead');
@@ -116,10 +94,11 @@ function setupStory() {
   const comparison = document.querySelector('.comparison');
   const conventional = comparison.querySelector('.conventional');
   const socratic = comparison.querySelector('.socratic');
+  const sparks = mountCollision(comparison.querySelector('.collision-sparks'));
   const workspace = document.querySelector('.workspace');
   const closing = document.querySelector('.closing');
   const sceneTransitions = [
-    [museum, .42], [reflection, .38], [comparison, .42], [closing, .40]
+    [museum, .86], [reflection, .86], [comparison, .86], [closing, .82]
   ].map(([chapter, duration]) => ({ scene: chapter.querySelector('.scene'), duration }));
 
   const question = prompt.textContent;
@@ -144,25 +123,79 @@ function setupStory() {
     return text.slice(0, Math.floor(text.length * amount));
   }
 
-  const reflectionSteps = [
-    [0, ''], [350, ''], [1900, thoughts[0]], [2550, thoughts[0]], [3250, ''],
-    [4900, thoughts[1]], [5600, thoughts[1]], [6420, ''], [8350, thoughts[2]],
-    [9050, thoughts[2]], [9850, ''], [11900, finalThought]
-  ];
-  let reflectionStart;
+  const reflectionSteps = [];
+  let thoughtTime = 700;
+  for (const thought of [...thoughts, finalThought]) {
+    reflectionSteps.push([thoughtTime, '']);
+    thoughtTime += thought.length * 74;
+    reflectionSteps.push([thoughtTime, thought]);
+    thoughtTime += 1600;
+    reflectionSteps.push([thoughtTime, thought]);
+    if (thought === finalThought) break;
+    thoughtTime += thought.length * 34 + 200;
+  }
+
+  let reflectionClock = 0;
+  let lastReflectionFrame = 0;
+  let strikeTime = null;
+  let canStrike = true;
   let scheduled = false;
   let paperLayout;
   let screen;
+  let overlap;
   let animateStory;
+
+  function traceArrows() {
+    const field = questions.getBoundingClientRect();
+    const paper = closeupPaper.getBoundingClientRect();
+    if (!field.width || !field.height) return;
+    arrowsSvg.setAttribute('viewBox', `0 0 ${field.width} ${field.height}`);
+    labels.forEach((label, index) => {
+      const bounds = label.getBoundingClientRect();
+      const left = index % 2 === 0;
+      const upper = index < 2;
+      const direction = upper ? 1 : -1;
+      const side = left ? 1 : -1;
+      const gap = Math.max(9, field.width * .012);
+      const sx = bounds.left - field.left + bounds.width * (left ? .64 : .36);
+      const sy = (upper ? bounds.bottom : bounds.top) - field.top + direction * gap;
+      const tx = paper.left - field.left + paper.width * (left ? .22 : .78);
+      const ty = (upper ? paper.top : paper.bottom) - field.top - direction * 5;
+      const bend = ty - sy;
+      const cx = tx - side * Math.max(12, Math.abs(tx - sx) * .18);
+      const cy = ty - bend * .35;
+      const [line, tip] = arrows[index].querySelectorAll('path');
+      line.setAttribute('d', `M${sx},${sy} C${mix(sx, tx, .43)},${sy} ${cx},${cy} ${tx},${ty}`);
+      const angle = Math.atan2(ty - cy, tx - cx);
+      const headSize = Math.max(6, Math.min(10, field.width * .012));
+      const head = rotation => [
+        tx - Math.cos(angle + rotation) * headSize,
+        ty - Math.sin(angle + rotation) * headSize
+      ];
+      tip.setAttribute('d', `M${head(.48).join(',')} L${tx},${ty} ${head(-.48).join(',')}`);
+    });
+  }
 
   function measure() {
     animateStory = motion.matches && roomForStickyScenes.matches;
     body.classList.toggle('motion', animateStory);
+    overlap = parseFloat(getComputedStyle(document.documentElement).getPropertyValue('--overlap'));
     const transform = gallery.style.transform;
     gallery.style.transform = 'none';
-    const paper = claimPaper.getBoundingClientRect();
     const frame = gallery.getBoundingClientRect();
     screen = frame.height;
+    traceArrows();
+    if (!frame.width || !screen) return;
+    const portrait = matchMedia('(max-width: 740px) and (orientation: portrait)').matches;
+    const aspect = portrait ? 941 / 1672 : 1672 / 941;
+    const assetWidth = Math.max(frame.width, screen * aspect);
+    const assetHeight = assetWidth / aspect;
+    setStyle(gallery, '--gallery-width', assetWidth + 'px');
+    setStyle(gallery, '--gallery-height', assetHeight + 'px');
+    setStyle(gallery, '--claim-center', ((screen - assetHeight) / 2 + assetHeight * .432) + 'px');
+    setStyle(gallery, '--claim-width', Math.min(frame.width * .91, assetWidth * (portrait ? .71 : .39)) + 'px');
+    setStyle(gallery, '--claim-type', Math.min(frame.width * (portrait ? .102 : .08), assetWidth * (portrait ? .089 : .052)) + 'px');
+    const paper = claimPaper.getBoundingClientRect();
     const x = paper.left - frame.left + paper.width / 2;
     const y = paper.top - frame.top + paper.height / 2;
     paperLayout = {
@@ -176,13 +209,9 @@ function setupStory() {
     requestUpdate();
   }
 
-  function css(element, property, value) {
-    const string = String(value);
-    if (element.style.getPropertyValue(property) !== string) element.style.setProperty(property, string);
-  }
-
   function update(now) {
     scheduled = false;
+    const css = setStyle;
     const museumBox = museum.getBoundingClientRect();
     const answerBox = answer.getBoundingClientRect();
     const reflectionBox = reflection.getBoundingClientRect();
@@ -195,10 +224,10 @@ function setupStory() {
     });
     const [museumEnter, reflectionEnter, comparisonEnter, closingEnter] = enters;
     const museumProgress = progress(museumBox);
-    const zoom = smooth(range(museumProgress, .27, .59));
-    const closeup = smooth(range(museumProgress, .47, .62));
+    const zoom = smooth(range(museumProgress, .27, .58));
+    const closeup = smooth(range(museumProgress, .49, .60));
 
-    toneAt = y => {
+    const toneAt = y => {
       if (y >= closingBox.top && (!animateStory || closingEnter > .5)) return 'dark';
       if (y >= workspaceBox.top || (y >= comparisonBox.top && (!animateStory || comparisonEnter > .5))) return 'light';
       if (y >= reflectionBox.top && (!animateStory || reflectionEnter > .5)) return 'dark';
@@ -207,7 +236,6 @@ function setupStory() {
       return 'dark';
     };
     header.dataset.tone = toneAt(header.offsetHeight / 2);
-    updateCursor();
 
     if (!animateStory) {
       gallery.style.transform = '';
@@ -216,6 +244,7 @@ function setupStory() {
       write(answerBody, explanation);
       write(reflectionText, finalThought);
       prompt.classList.remove('typing');
+      sparks.clear();
       return;
     }
 
@@ -230,56 +259,109 @@ function setupStory() {
     css(comparison, '--copy-visibility', range(comparisonEnter, .43, 1));
     css(workspace, '--copy-visibility', 1 - range(closingEnter, .03, .44));
     css(closing, '--copy-visibility', range(closingEnter, .53, 1));
+    const heroCamera = smooth(range(-museumBox.top / screen, -1.4, .74));
+    css(hero, '--hero-lens', mix(1, 1.17, heroCamera));
+    css(hero, '--hero-pan', `${heroCamera * screen * -.045}px`);
+    css(hero, '--hero-rise', `${heroCamera * screen * .021}px`);
+    css(closing, '--closing-lens', mix(1.12, 1, easeOut(closingEnter)));
     css(museum, '--closeup', closeup);
-    css(museum, '--arrow-draw', smooth(range(museumProgress, .64, .86)));
-    css(museum, '--arrow-label', range(museumProgress, .78, .88));
+    arrows.forEach((arrow, index) => {
+      const show = .61 + index * .090;
+      css(labels[index], '--arrow-label', range(museumProgress, show, show + .032));
+      css(arrow, '--arrow-draw', smooth(range(museumProgress, show + .021, show + .079)));
+      css(arrow, '--arrow-tip', smooth(range(museumProgress, show + .068, show + .079)));
+    });
     const { dx, dy, scale } = paperLayout;
-    gallery.style.transform = `translate3d(${dx * zoom}px, ${dy * zoom}px, 0) scale(${mix(1, scale, zoom)})`;
+    const galleryEntry = 1 - easeOut(museumEnter);
+    gallery.style.transform = `translate3d(${dx * zoom}px, ${dy * zoom + galleryEntry * screen * .035}px, 0) scale(${mix(1, scale, zoom) + galleryEntry * .17})`;
 
-    const answerProgress = progress(answerBox, 1);
-    const promptProgress = range(answerProgress, .02, .26);
-    const streamProgress = range(answerProgress, .34, .8);
+    const answerProgress = progress(answerBox, overlap - 1);
+    const promptProgress = range(answerProgress, .06, .32);
+    const streamProgress = range(answerProgress, .43, .88);
     write(prompt, type(question, promptProgress));
     prompt.classList.toggle('typing', promptProgress < 1);
-    const streamIn = smooth(range(answerProgress, .27, .36));
+    const promptOpen = easeOut(range(answerProgress, 0, .105));
+    css(answer, '--prompt-open', mix(.65, 1, promptOpen));
+    css(answer, '--prompt-seat', `${(1 - promptOpen) * screen * .095}px`);
+    const streamIn = smooth(range(answerProgress, .34, .44));
     css(answer, '--stream-in', streamIn);
     css(answer, '--stream-rise', `${16 * (1 - streamIn)}px`);
     css(answer, '--stream-lines', 1 - range(streamProgress, .62, .94));
     write(lead, type(opening, range(streamProgress, 0, .29)));
     write(answerBody, type(explanation, range(streamProgress, .29, 1)));
 
-    if (reflectionEnter > .15 && reflectionBox.bottom > 0) {
-      reflectionStart ??= now;
-      const elapsed = Math.min(reflectionSteps.at(-1)[0], Math.max(now - reflectionStart, progress(reflectionBox, 1.12, .15) * 12300));
-      const end = reflectionSteps.findIndex(step => elapsed < step[0]);
-      if (end < 0) {
+    const windowDolly = smooth(range(-reflectionBox.top / screen, 0, 3.7));
+    css(reflection, '--window-lens', mix(1.025, 1.135, windowDolly));
+    if (reflectionEnter > .65 && comparisonEnter < .15 && !document.hidden) {
+      if (lastReflectionFrame) reflectionClock += Math.min(now - lastReflectionFrame, 60);
+      lastReflectionFrame = now;
+      const end = reflectionSteps.findIndex(step => reflectionClock < step[0]);
+      if (end === 0) {
+        write(reflectionText, '');
+        requestUpdate();
+      } else if (end < 0) {
         write(reflectionText, finalThought);
       } else {
         const [startAt, from] = reflectionSteps[end - 1];
         const [endAt, to] = reflectionSteps[end];
         const writing = to.length >= from.length;
-        write(reflectionText, type(writing ? to : from, mix(from.length, to.length, range(elapsed, startAt, endAt)) / Math.max(from.length, to.length, 1)));
+        const count = Math.floor(mix(from.length, to.length, range(reflectionClock, startAt, endAt)));
+        write(reflectionText, (writing ? to : from).slice(0, count));
         requestUpdate();
       }
-    } else if (reflectionEnter <= .15) {
-      reflectionStart = undefined;
-      write(reflectionText, '');
+    } else {
+      lastReflectionFrame = 0;
+      if (reflectionEnter <= .15) {
+        reflectionClock = 0;
+        write(reflectionText, '');
+      }
     }
 
-    const collision = progress(comparisonBox, 0, .36);
-    const advance = smooth(range(collision, .23, .57));
-    const settle = smooth(range(collision, .57, .73));
+    const collision = progress(comparisonBox, 0, .84);
+    const approach = range(collision, .17, .54) ** 2.3;
+    const recovery = range(collision, .54, .77);
+    const rebound = Math.sin(recovery * Math.PI * 2.4) * (1 - recovery) ** 2.3;
+    const reframe = smooth(range(collision, .60, .85));
     const mobile = comparison.offsetWidth <= 740;
-    css(conventional, '--card-x', mobile ? `${-8 * (advance - settle)}px` : `${50 * (1 - advance) - 2.5 * (advance - settle)}%`);
-    css(conventional, '--card-tilt', `${-1.75 * (advance - settle)}deg`);
-    css(socratic, '--card-in', range(collision, .25, .39));
-    css(socratic, '--card-x', `${mix(mobile ? 52 : 135, -6, advance) + 6 * settle}%`);
-    css(socratic, '--card-y', `${mix(60, -5, advance) + 5 * settle}px`);
-    css(socratic, '--card-tilt', `${mix(13, -2.8, advance) + 2.8 * settle}deg`);
-    css(comparison, '--impact', range(collision, .50, .57) * (1 - range(collision, .57, .68)) * .9);
+    css(conventional, '--card-x', `${(mobile ? 0 : 50 * (1 - smooth(range(collision, .26, .54)))) - 7 * rebound}%`);
+    css(conventional, '--card-tilt', `${-7 * rebound}deg`);
+    css(conventional, '--card-yaw', `${-13 * rebound}deg`);
+    css(socratic, '--card-in', smooth(range(collision, .18, .42)));
+    css(socratic, '--card-x', `${mix(mobile ? 75 : 158, -7, approach) + 7 * reframe + 11 * rebound}%`);
+    css(socratic, '--card-y', `${mix(mobile ? 115 : -105, mobile ? -36 : -4, approach) * (1 - reframe) - rebound * 39}px`);
+    css(socratic, '--card-z', `${mix(-345, 66, approach) * (1 - reframe)}px`);
+    css(socratic, '--card-tilt', `${mix(mobile ? 24 : -28, 4, approach) * (1 - reframe) + 9 * rebound}deg`);
+    css(socratic, '--card-yaw', `${mix(-57, 5, approach) * (1 - reframe) + 20 * rebound}deg`);
 
-    const step = progress(workspaceBox, 1.2);
-    scrollTabs(step < .32 ? 0 : step < .67 ? 1 : 2);
+    if (collision < .44) {
+      canStrike = true;
+      strikeTime = null;
+    }
+    if (canStrike && collision >= .537) {
+      canStrike = false;
+      if (collision < .79 && comparisonBox.bottom > screen) strikeTime = now;
+    }
+    const impactAge = strikeTime === null ? -1 : (now - strikeTime) / 1000;
+    const impactActive = impactAge >= 0 && impactAge < 2.25 && comparisonBox.bottom > 0;
+    if (impactActive) {
+      const shake = Math.sin(impactAge * 75) * Math.exp(-impactAge * 9);
+      const pulse = Math.exp(-impactAge * 4) * range(impactAge, 0, .055);
+      css(comparison, '--rig-shake-x', `${shake * (mobile ? 6 : 11)}px`);
+      css(comparison, '--rig-shake-y', `${shake * -4}px`);
+      css(comparison, '--rig-punch', 1 + pulse * (mobile ? .016 : .032));
+      css(comparison, '--impact-shadow', pulse * .35);
+      sparks.draw(impactAge, mobile);
+      requestUpdate();
+    } else {
+      css(comparison, '--rig-shake-x', '0px');
+      css(comparison, '--rig-shake-y', '0px');
+      css(comparison, '--rig-punch', 1);
+      css(comparison, '--impact-shadow', 0);
+      sparks.clear();
+    }
+
+    const step = progress(workspaceBox, overlap - 1);
+    scrollTabs(step < .35 ? 0 : step < .68 ? 1 : 2);
   }
 
   function requestUpdate() {
@@ -292,12 +374,44 @@ function setupStory() {
   window.addEventListener('resize', measure, { passive: true });
   motion.addEventListener('change', measure);
   roomForStickyScenes.addEventListener('change', measure);
+  galleryPhoto.addEventListener('load', measure);
   document.fonts.ready.then(measure);
   measure();
 }
 
 if (body.classList.contains('landing')) {
   setupStory();
+  let lenis;
+  let loadLenis;
+  async function syncScroll() {
+    if (!motion.matches || !roomForStickyScenes.matches) {
+      lenis?.destroy();
+      lenis = null;
+      return;
+    }
+    loadLenis ??= import('https://cdn.jsdelivr.net/npm/lenis@1.3.15/dist/lenis.mjs').catch(() => null);
+    const library = await loadLenis;
+    if (!library || lenis || !motion.matches || !roomForStickyScenes.matches) return;
+    lenis = new library.default({
+      autoRaf: true,
+      wheelMultiplier: .68,
+      lerp: .067
+    });
+  }
+  syncScroll();
+  motion.addEventListener('change', syncScroll);
+  roomForStickyScenes.addEventListener('change', syncScroll);
+  document.addEventListener('click', event => {
+    if (!lenis || event.defaultPrevented || event.button !== 0 || event.metaKey || event.ctrlKey || event.altKey || event.shiftKey) return;
+    const link = event.target.closest('a[href="#museum"], a[href="#comparison"]');
+    if (!link) return;
+    const target = document.querySelector(link.hash);
+    const offset = parseFloat(getComputedStyle(target).scrollMarginTop);
+    const destination = target.getBoundingClientRect().top + window.scrollY - offset;
+    event.preventDefault();
+    if (location.hash !== link.hash) history.pushState(null, '', link.hash);
+    lenis.scrollTo(destination, { duration: 1.8, onComplete: () => target.focus({ preventScroll: true }) });
+  });
   function openCredits() {
     if (location.hash === '#artwork-credits') document.getElementById('artwork-credits').open = true;
   }
@@ -305,13 +419,15 @@ if (body.classList.contains('landing')) {
   window.addEventListener('hashchange', openCredits);
 }
 
-const sculpture = document.querySelector('[data-sculpture]');
+const sculpture = document.querySelector('[data-depth]');
+const embers = document.querySelector('.fault-embers');
+if (embers) mountFractureEmbers(embers, motion);
 let modelRequested = false;
 function loadSculpture() {
   if (!sculpture || modelRequested || !motion.matches || navigator.connection?.saveData) return;
   modelRequested = true;
-  import('./home-sculpture.js').then(({ mountSculpture }) => mountSculpture(sculpture, motion)).catch(() => {
-    // The local poster stays visible when WebGL or the CDN is unavailable.
+  import('./home-sculpture.js').then(({ mountDepthCamera }) => mountDepthCamera(sculpture, motion)).catch(() => {
+    // The full-resolution plate stays visible when WebGL or the CDN is unavailable.
   });
 }
 if (document.readyState === 'complete') loadSculpture();

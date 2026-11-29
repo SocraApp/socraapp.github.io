@@ -1,5 +1,5 @@
 <!DOCTYPE html>
-<html lang="en">
+<html lang="en" class="cinema-document">
 <head>
   <meta charset="UTF-8">
   <meta name="viewport" content="width=device-width, initial-scale=1.0">
@@ -33,8 +33,8 @@
   <main id="main">
     <section class="hero chapter" id="hero" aria-labelledby="hero-title">
       <div class="hero-view scene">
-        <div class="sculpture hero-sculpture" data-sculpture="thinker" aria-hidden="true">
-          <img src="/assets/home/thinker.webp" alt="" fetchpriority="high" width="1050" height="1180">
+        <div class="sculpture hero-sculpture" data-depth="/assets/home/philosopher-depth.webp" aria-hidden="true">
+          <img src="/assets/home/philosopher.webp" alt="" fetchpriority="high" width="1672" height="941">
         </div>
         <div class="hero-copy page-width">
           <h1 id="hero-title">Don’t let AI<br>think for you.</h1>
@@ -45,10 +45,13 @@
       </div>
     </section>
 
-    <section class="museum chapter" id="museum" aria-labelledby="museum-title">
+    <section class="museum chapter" id="museum" aria-labelledby="museum-title" tabindex="-1">
       <div class="museum-view scene">
         <div class="gallery-frame">
-          <img class="gallery-photo" src="/assets/home/gallery.webp" alt="" width="1920" height="1280" decoding="async">
+          <picture class="gallery-photo">
+            <source media="(max-width: 740px) and (orientation: portrait)" srcset="/assets/home/museum-portrait.webp">
+            <img src="/assets/home/museum.webp" alt="" width="1672" height="941" decoding="async">
+          </picture>
           <div class="museum-claim">
             <h2 id="museum-title"><span class="claim-line">Technology<br>makes our lives</span><em class="paper claim-paper">better.</em></h2>
           </div>
@@ -60,11 +63,11 @@
             <div class="question question-two"><span>By what<br>measure?</span></div>
             <div class="question question-three"><span>At what<br>cost?</span></div>
             <div class="question question-four"><span>Compared<br>to what?</span></div>
-            <svg class="question-arrows" viewBox="0 0 800 430" preserveAspectRatio="none" aria-hidden="true">
-              <g><path pathLength="1" d="M100 65 C164 65 237 70 286 153"/><path d="m274 148 12 5 -2 -13"/></g>
-              <g><path pathLength="1" d="M699 74 C626 67 568 81 514 153"/><path d="m514 140 0 13 13 -4"/></g>
-              <g><path pathLength="1" d="M128 358 C167 319 201 298 266 280"/><path d="m254 277 12 3 -8 10"/></g>
-              <g><path pathLength="1" d="M668 359 C636 318 592 294 534 280"/><path d="m545 277 -11 3 8 10"/></g>
+            <svg class="question-arrows" viewBox="0 0 800 470" preserveAspectRatio="none" aria-hidden="true" focusable="false">
+              <g><path pathLength="1" d="M121 89 C185 89 243 112 291 157"/><path d="m280 154 11 3 -3 -11"/></g>
+              <g><path pathLength="1" d="M676 115 C613 115 565 115 512 157"/><path d="m517 146 -5 11 12 -2"/></g>
+              <g><path pathLength="1" d="M130 358 C172 330 222 317 290 308"/><path d="m278 304 12 4 -9 8"/></g>
+              <g><path pathLength="1" d="M664 355 C618 326 562 318 511 308"/><path d="m519 318 -8 -10 12 -4"/></g>
             </svg>
           </div>
         </div>
@@ -99,7 +102,7 @@
 
     <section class="reflection chapter" id="reflection" aria-labelledby="reflection-title">
       <div class="reflection-view scene">
-        <div class="window-light" aria-hidden="true"><div></div><div></div></div>
+        <img class="window-light" src="/assets/home/window-light.webp" alt="" width="1672" height="941" decoding="async">
         <div class="reflection-copy">
           <h2 id="reflection-title">Your turn.</h2>
           <p>What do you think?</p>
@@ -112,8 +115,9 @@
       </div>
     </section>
 
-    <section class="comparison chapter" id="comparison" aria-label="Conventional AI and Socra">
+    <section class="comparison chapter" id="comparison" aria-label="Conventional AI and Socra" tabindex="-1">
       <div class="comparison-view scene">
+        <canvas class="collision-sparks" aria-hidden="true"></canvas>
         <div class="comparison-pair">
           <article class="compare-card conventional">
             <h2>Conventional AI</h2>
@@ -127,7 +131,6 @@
             <p><i class="fa-regular fa-comment-dots" aria-hidden="true"></i>Better for individuals, society, or both?</p>
             <p><i class="fa-regular fa-comment-dots" aria-hidden="true"></i>What trade-offs should we consider?</p>
           </article>
-          <div class="impact" aria-hidden="true"></div>
         </div>
       </div>
     </section>
@@ -145,15 +148,15 @@
           </div>
           <div class="workspace-panels">
             <figure id="panel-chat">
-              <img src="/assets/home/chat.webp" alt="Socra chat exploring why students often memorise content rather than understand it." width="1919" height="1079" loading="lazy" decoding="async">
+              <img src="/assets/home/chat.webp" alt="Socra chat exploring why students often memorise content rather than understand it." width="1919" height="1079" fetchpriority="low" decoding="async">
               <figcaption>Work through an idea one question at a time.</figcaption>
             </figure>
             <figure id="panel-workspace">
-              <img src="/assets/home/workspace.webp" alt="A Socra whiteboard with notes, connecting arrows, an interactive graph, and a thinking document." width="1919" height="1079" loading="lazy" decoding="async">
+              <img src="/assets/home/workspace.webp" alt="A Socra whiteboard with notes, connecting arrows, an interactive graph, and a thinking document." width="1919" height="1079" fetchpriority="low" decoding="async">
               <figcaption>Put your reasoning on the whiteboard and see how the pieces connect.</figcaption>
             </figure>
             <figure id="panel-growth">
-              <img src="/assets/home/growth.webp" alt="Socra’s Cognitive Growth Dashboard showing reasoning metrics and their progress over time." width="1919" height="1079" loading="lazy" decoding="async">
+              <img src="/assets/home/growth.webp" alt="Socra’s Cognitive Growth Dashboard showing reasoning metrics and their progress over time." width="1919" height="1079" fetchpriority="low" decoding="async">
               <figcaption>See how your reasoning develops over time.</figcaption>
             </figure>
           </div>
@@ -171,9 +174,9 @@
         </div>
         <details class="artwork-credits" id="artwork-credits">
           <summary>Artwork credits</summary>
-          <p><a href="https://commons.wikimedia.org/wiki/File:Scan_the_World_-_The_Thinker_(Auguste_Rodin).stl">The Thinker, scanned by Scan the World</a>, cropped, remeshed and rendered in marble. The 404 variant adds gold inlays.</p>
-          <p><a href="https://commons.wikimedia.org/wiki/File:Munich_Glyptothek,_Roman_Period_Room.jpg">Roman Period Room, photographed by Simone Lippolis</a>, resized and colour-graded.</p>
-          <p>These adaptations are licensed under <a href="https://creativecommons.org/licenses/by-sa/4.0/">CC BY-SA 4.0</a>.</p>
+          <div class="artwork-credit-panel">
+            <p>The philosopher, museum, window-lit room, and olive-tree courtyard were created for Socra with ImageGen. The 404 artwork shows the same philosopher with glowing kintsugi.</p>
+          </div>
         </details>
       </div>
     </section>
