@@ -1,7 +1,7 @@
 export function mountCursor(cursor, motion) {
   const root = document.documentElement;
   const pointer = matchMedia('(hover: hover) and (pointer: fine)');
-  const controls = 'a[href], button:not(:disabled), summary, [role="button"], [role="tab"]';
+  const controls = 'a[href], button:not(:disabled), summary, input[type="range"], [role="button"], [role="tab"]';
   let point;
   let ring;
   let frame = 0;

@@ -13,6 +13,7 @@
   <link rel="stylesheet" href="https://fonts.googleapis.com/css2?family=DM+Sans:wght@400;500;600;700&family=STIX+Two+Text:ital,wght@0,400;0,500;0,600;1,400&display=swap">
   <link rel="stylesheet" href="https://cdnjs.cloudflare.com/ajax/libs/font-awesome/6.7.2/css/all.min.css">
   <link rel="stylesheet" href="/css/home.css">
+  <link rel="stylesheet" href="/css/home-preview.css">
   <script type="importmap">
     { "imports": { "three": "https://cdn.jsdelivr.net/npm/three@0.180.0/build/three.module.js", "three/addons/": "https://cdn.jsdelivr.net/npm/three@0.180.0/examples/jsm/" } }
   </script>
@@ -146,19 +147,86 @@
               <button type="button" id="tab-growth"><i class="fa-solid fa-chart-simple" aria-hidden="true"></i> Growth</button>
             </div>
           </div>
-          <div class="workspace-panels">
-            <figure id="panel-chat">
-              <img src="/assets/home/chat.webp" alt="Socra chat exploring why students often memorise content rather than understand it." width="1919" height="1079" fetchpriority="low" decoding="async">
-              <figcaption>Work through an idea one question at a time.</figcaption>
-            </figure>
-            <figure id="panel-workspace">
-              <img src="/assets/home/workspace.webp" alt="A Socra whiteboard with notes, connecting arrows, an interactive graph, and a thinking document." width="1919" height="1079" fetchpriority="low" decoding="async">
-              <figcaption>Put your reasoning on the whiteboard and see how the pieces connect.</figcaption>
-            </figure>
-            <figure id="panel-growth">
-              <img src="/assets/home/growth.webp" alt="Socra’s Cognitive Growth Dashboard showing reasoning metrics and their progress over time." width="1919" height="1079" fetchpriority="low" decoding="async">
-              <figcaption>See how your reasoning develops over time.</figcaption>
-            </figure>
+          <div class="workspace-preview" id="workspace-preview" data-feature="chat">
+            <div class="preview-frame">
+              <div class="preview-app">
+                <aside class="preview-sidebar" aria-label="Demo navigation">
+                  <img src="/assets/small-logo.png" alt="Socra" width="28" height="28" loading="lazy">
+                  <button type="button" class="preview-action preview-portfolio-button"><i class="fa-solid fa-chart-simple" aria-hidden="true"></i> Cognitive Portfolio</button>
+                  <div class="preview-recent">
+                    <span>Recent</span>
+                    <p title="Exploring Sine Function Amplitude"><i class="fa-regular fa-comment" aria-hidden="true"></i> Exploring Sine Function Amplitude</p>
+                  </div>
+                </aside>
+                <div class="preview-main">
+                  <div class="preview-app-bar">
+                    <span>Socra – Doxa</span>
+                    <button type="button" class="preview-action preview-board-button" aria-controls="preview-whiteboard" aria-expanded="false"><i class="fa-regular fa-file" aria-hidden="true"></i> <span>Whiteboard</span></button>
+                  </div>
+                  <div class="preview-split">
+                    <section class="preview-board" id="preview-whiteboard" aria-label="Exploring Sine Functions whiteboard" inert aria-hidden="true">
+                      <div class="preview-board-bar">
+                        <strong>Exploring Sine Functions</strong>
+                        <button type="button" class="preview-action preview-board-close" aria-label="Close whiteboard"><i class="fa-solid fa-xmark" aria-hidden="true"></i></button>
+                      </div>
+                      <div class="preview-board-tools" aria-hidden="true">
+                        <i class="fa-regular fa-file-lines"></i><i class="fa-regular fa-note-sticky"></i><i class="fa-regular fa-square"></i><i class="fa-solid fa-arrow-up-right-from-square"></i><i class="fa-solid fa-chart-line"></i><i class="fa-solid fa-rotate-left"></i>
+                      </div>
+                      <div class="preview-board-canvas">
+                        <div class="preview-board-notes">
+                          <div><strong>Sine waves</strong><p>What changes when I double the amplitude?</p></div>
+                          <i class="fa-solid fa-arrow-right" aria-hidden="true"></i>
+                          <div><strong>Prediction</strong><p>The curve might stretch sideways.</p></div>
+                        </div>
+                        <div class="preview-graph">
+                          <strong><i>y</i> = <i>a</i> sin(<i>x</i>)</strong>
+                          <svg viewBox="0 0 300 70" role="img" aria-label="Sine curve with adjustable amplitude">
+                            <path class="preview-grid-line" d="M0 17H300 M0 35H300 M0 53H300 M75 0V70 M150 0V70 M225 0V70"></path>
+                            <path class="preview-sine"></path>
+                          </svg>
+                          <label class="preview-amplitude">
+                            <span>Amplitude</span>
+                            <input type="range" aria-label="Amplitude" min="0.5" max="2" step="0.1" value="1">
+                            <output>1.0</output>
+                          </label>
+                        </div>
+                      </div>
+                    </section>
+                    <div class="preview-chat">
+                      <div class="preview-transcript">
+                        <div class="preview-message preview-question"><span>You</span><p>Okay, and how does the value of <i>c</i> affect the function?</p></div>
+                        <div class="preview-message preview-reply"><span>Socra</span><div><p>The parameter <i>c</i> creates a <strong>horizontal shift</strong>.</p><p>In <i>y</i> = <i>a</i> sin(<i>b</i>(<i>x</i> − <i>c</i>)) + <i>d</i>, try <i>c</i> = 1 and then <i>c</i> = −1. Where does the first peak move?</p></div></div>
+                      </div>
+                      <div class="preview-composer" aria-hidden="true"><span>Share your thoughts…</span><i class="fa-solid fa-arrow-up"></i></div>
+                    </div>
+                  </div>
+                </div>
+              </div>
+              <section class="preview-portfolio" aria-label="Cognitive Portfolio preview" inert aria-hidden="true">
+                <button type="button" class="preview-action preview-back"><i class="fa-solid fa-arrow-left" aria-hidden="true"></i> Back to Chat</button>
+                <h3>Cognitive Portfolio</h3>
+                <p>See how your reasoning evolves with each session.</p>
+                <dl class="preview-metrics">
+                  <div style="--score: 75%"><dt>Reasoning</dt><dd>7.5</dd></div>
+                  <div style="--score: 85%"><dt>Consistency</dt><dd>8.5</dd></div>
+                  <div style="--score: 85%"><dt>Completeness</dt><dd>8.5</dd></div>
+                  <div style="--score: 55%"><dt>Originality</dt><dd>5.5</dd></div>
+                  <div style="--score: 85%"><dt>Confidence</dt><dd>8.5</dd></div>
+                </dl>
+                <div class="preview-trends">
+                  <h4>Cognitive Metrics Over Time</h4>
+                  <svg viewBox="0 0 420 86" preserveAspectRatio="none" role="img" aria-label="Example scores for five skills across nine practice sessions">
+                    <path class="preview-grid-line" d="M0 8H420 M0 25H420 M0 42H420 M0 59H420 M0 76H420"></path>
+                    <polyline pathLength="1" points="0,72 52,39 105,41 157,52 210,57 262,54 315,61 367,61 420,40"></polyline>
+                    <polyline pathLength="1" points="0,62 52,41 105,30 157,52 210,49 262,52 315,60 367,61 420,30"></polyline>
+                    <polyline pathLength="1" points="0,70 52,53 105,41 157,61 210,59 262,63 315,74 367,78 420,30"></polyline>
+                    <polyline pathLength="1" points="0,72 52,57 105,49 157,62 210,55 262,63 315,73 367,72 420,58"></polyline>
+                    <polyline pathLength="1" points="0,62 52,42 105,41 157,52 210,46 262,50 315,60 367,60 420,30"></polyline>
+                  </svg>
+                </div>
+              </section>
+            </div>
+            <p class="preview-caption" id="preview-caption">Work through an idea one question at a time.</p>
           </div>
         </div>
       </div>
@@ -172,12 +240,6 @@
           <p>Question deeper. Reason clearer.<br>Think for yourself.</p>
           <a class="pill" href="/auth.html">Start your Socratic journey <i class="fa-solid fa-arrow-right" aria-hidden="true"></i></a>
         </div>
-        <details class="artwork-credits" id="artwork-credits">
-          <summary>Artwork credits</summary>
-          <div class="artwork-credit-panel">
-            <p>The philosopher, museum, window-lit room, and olive-tree courtyard were created for Socra with ImageGen. The 404 artwork shows the same philosopher with glowing kintsugi.</p>
-          </div>
-        </details>
       </div>
     </section>
   </main>

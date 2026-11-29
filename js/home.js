@@ -1,4 +1,5 @@
 import { mountCollision, mountCursor, mountFractureEmbers } from './home-effects.js';
+import { mountWorkspacePreview } from './home-preview.js';
 
 const body = document.body;
 const header = document.querySelector('.site-header');
@@ -17,64 +18,8 @@ function setStyle(element, property, value) {
 
 mountCursor(document.querySelector('.cinema-cursor'), motion);
 
-function setupTabs() {
-  const list = document.querySelector('.workspace-tabs');
-  const tabs = [...list.querySelectorAll('button')];
-  const panels = tabs.map(tab => document.getElementById(tab.id.replace('tab-', 'panel-')));
-  let selected = -1;
-  let scrollIndex = 0;
-
-  function select(index) {
-    if (selected === index) return;
-    selected = index;
-    tabs.forEach((tab, tabIndex) => {
-      const active = index === tabIndex;
-      tab.setAttribute('aria-selected', active);
-      tab.tabIndex = active ? 0 : -1;
-      panels[tabIndex].hidden = !active;
-    });
-  }
-
-  list.setAttribute('role', 'tablist');
-  tabs.forEach((tab, index) => {
-    tab.setAttribute('role', 'tab');
-    tab.setAttribute('aria-controls', panels[index].id);
-    panels[index].setAttribute('role', 'tabpanel');
-    panels[index].setAttribute('aria-labelledby', tab.id);
-    panels[index].tabIndex = 0;
-    tab.addEventListener('click', () => select(index));
-  });
-
-  list.addEventListener('keydown', event => {
-    const index = tabs.indexOf(event.target);
-    if (index < 0) return;
-    const nextIndex = {
-      ArrowLeft: (index - 1 + tabs.length) % tabs.length,
-      ArrowRight: (index + 1) % tabs.length,
-      ArrowUp: (index - 1 + tabs.length) % tabs.length,
-      ArrowDown: (index + 1) % tabs.length,
-      Home: 0,
-      End: tabs.length - 1
-    }[event.key];
-    if (nextIndex === undefined) return;
-    event.preventDefault();
-    select(nextIndex);
-    tabs[nextIndex].focus();
-  });
-
-  select(0);
-  return index => {
-    if (index === scrollIndex) return;
-    const focused = document.activeElement;
-    if ((list.contains(focused) && focused.matches(':focus-visible')) || panels.some(panel => panel.contains(focused))) return;
-    scrollIndex = index;
-    select(index);
-  };
-}
-
 function setupStory() {
   body.classList.add('enhanced');
-  const scrollTabs = setupTabs();
   const hero = document.querySelector('.hero');
   const museum = document.querySelector('.museum');
   const gallery = museum.querySelector('.gallery-frame');
@@ -96,6 +41,7 @@ function setupStory() {
   const socratic = comparison.querySelector('.socratic');
   const sparks = mountCollision(comparison.querySelector('.collision-sparks'));
   const workspace = document.querySelector('.workspace');
+  const scrollTabs = mountWorkspacePreview(workspace);
   const closing = document.querySelector('.closing');
   const sceneTransitions = [
     [museum, .86], [reflection, .86], [comparison, .86], [closing, .82]
@@ -412,11 +358,6 @@ if (body.classList.contains('landing')) {
     if (location.hash !== link.hash) history.pushState(null, '', link.hash);
     lenis.scrollTo(destination, { duration: 1.8, onComplete: () => target.focus({ preventScroll: true }) });
   });
-  function openCredits() {
-    if (location.hash === '#artwork-credits') document.getElementById('artwork-credits').open = true;
-  }
-  openCredits();
-  window.addEventListener('hashchange', openCredits);
 }
 
 const sculpture = document.querySelector('[data-depth]');
